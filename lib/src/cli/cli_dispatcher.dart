@@ -17,6 +17,7 @@ import '../agents/cli_agent.dart';
 import '../agents/teammate_job.dart';
 import '../agents/input_context_parallel.dart';
 import 'compile_command.dart';
+import 'figma_plugin_bridge_command.dart';
 import '../config/property_reader.dart';
 import '../config/property_reader_getters.dart';
 import '../js/async_job_pool.dart';
@@ -106,6 +107,8 @@ class CliDispatcher {
     'help': (_) => _printHelp(),
     '--list-jobs': (_) => _printJobs(),
     'doctor': (_) => _runDoctor(),
+    'figma-plugin-bridge': (rest) =>
+        FigmaPluginBridgeCommand(reader: _reader, writer: _writer).run(rest),
     'run': _runJob,
     'compile': _runCompile,
     'upgrade': _runUpgrade,

@@ -17,6 +17,7 @@ import '../../config/property_reader_getters.dart';
 import '../../integrations/figma/figma_document.dart';
 import '../../integrations/figma/figma_http_client.dart';
 import '../../integrations/figma/figma_oauth.dart';
+import '../../integrations/figma/figma_plugin_bridge.dart';
 import '../../integrations/figma/figma_transfer.dart';
 import '../../integrations/figma/figma_url.dart';
 import '../sync_http_client.dart';
@@ -25,9 +26,15 @@ import 'sync_request_helpers.dart';
 /// Figma executors: `figma_*` tool name → JSON result.
 class FigmaSyncTools {
   final PropertyReader _reader;
+  final String _pluginBridgeUrl;
 
   /// Creates Figma tooling reading config from [reader].
-  FigmaSyncTools(this._reader);
+  FigmaSyncTools(
+    this._reader, {
+    String? pluginBridgeUrl,
+  }) : _pluginBridgeUrl = pluginBridgeUrl ??
+            'http://${InternetAddress.loopbackIPv4.address}:'
+                '$figmaPluginBridgePort';
 
   /// Tool executors; config is resolved inside each handler.
   Map<String, String Function(Map<String, dynamic> args)> get handlers => {
@@ -53,6 +60,9 @@ class FigmaSyncTools {
         'figma_list_team_projects': _listTeamProjects,
         'figma_list_project_files': _listProjectFiles,
         'figma_get_file_comments': _getFileComments,
+        'figma_execute_actions': _executeActions,
+        'figma_get_selection': _getSelection,
+        'figma_plugin_status': _pluginStatus,
       };
 
   /// Runs [body] mapping any failure to [failure] (JSON `null` for the
@@ -409,9 +419,78 @@ class FigmaSyncTools {
       } on Object {
         fileKey = href;
       }
+
       final response = _getJson(config, 'files/$fileKey/comments', const {});
       return jsonEncode(response?['comments'] ?? const []);
     });
+  }
+
+  /// Dispatches a bounded edit batch to the plugin working in the named file.
+  String _executeActions(Map<String, dynamic> args) {
+    final fileName = syncAsStr(args['expectedFileName']).trim();
+    final actions = args['actions'];
+    if (fileName.isEmpty) return syncErr('expectedFileName is required');
+    if (actions is! List ||
+        actions.isEmpty ||
+        actions.length > 100 ||
+        actions.any((action) => action is! Map)) {
+      return syncErr('actions must contain 1–100 action objects');
+    }
+    return _pluginRequest(
+      'POST',
+      '/v1/execute',
+      body: jsonEncode({
+        'expectedFileName': fileName,
+        'actions': actions,
+      }),
+    );
+  }
+
+  /// Reads the current Figma selection using the same operation queue.
+  String _getSelection(Map<String, dynamic> args) => _executeActions({
+        'expectedFileName': args['expectedFileName'],
+        'actions': [
+          {'type': 'get_selection'},
+        ],
+      });
+
+  /// Checks server health and the plugin's recent poll heartbeat.
+  String _pluginStatus(Map<String, dynamic> args) =>
+      _pluginRequest('GET', '/v1/status');
+
+  String _pluginRequest(
+    String method,
+    String path, {
+    String? body,
+  }) {
+    final token = _reader.getFigmaPluginBridgeToken();
+    if (token == null || token.length < 32) {
+      return syncErr(
+        'FIGMA_PLUGIN_BRIDGE_TOKEN must be configured with at least 32 '
+        'characters',
+      );
+    }
+    return _sendPluginRequest(token, method, path, body: body);
+  }
+
+  String _sendPluginRequest(
+    String token,
+    String method,
+    String path, {
+    String? body,
+  }) {
+    final headers = {
+      'Authorization': 'Bearer $token',
+      if (body != null) 'Content-Type': syncJsonContentType,
+    };
+    final response = method == 'GET'
+        ? SyncHttpClient.get('$_pluginBridgeUrl$path', headers: headers)
+        : SyncHttpClient.post(
+            '$_pluginBridgeUrl$path',
+            headers: headers,
+            body: body,
+          );
+    return syncStrictBodyOrError(response);
   }
 
   /// `figma_oauth2_get_auth_url` — Java `oauth2GetAuthUrl` parity.

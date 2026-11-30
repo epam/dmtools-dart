@@ -70,6 +70,14 @@ jobs:
       - run: dart pub get
       - run: dart format --set-exit-if-changed .
       - run: dart analyze
+      # The Figma development plugin's action executor is plain JS
+      # (figma-plugin/code.js) — the only regression suite for the
+      # component that applies destructive edits to a real Figma document.
+      # `dart test` never picks up .js files, so run it here explicitly.
+      - name: Figma plugin executor tests
+        # Glob quoted so Node (not the shell) expands it — works on every
+        # Node version; the bare-directory form only resolves on Node ≥ 25.
+        run: node --test 'figma-plugin/*.test.js'
 
   test:
     # The suite (~2.3k tests) is sharded 4 ways — wall time drops from

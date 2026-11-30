@@ -238,6 +238,9 @@ class PropertyNames {
   /// `FIGMA_SCOPE` configuration property name (Java `PropertyReader` parity).
   static const String FIGMA_SCOPE = 'FIGMA_SCOPE';
 
+  /// `FIGMA_PLUGIN_BRIDGE_TOKEN` local Figma plugin bridge credential.
+  static const String FIGMA_PLUGIN_BRIDGE_TOKEN = 'FIGMA_PLUGIN_BRIDGE_TOKEN';
+
   /// `FIGMA_TOKEN` configuration property name (Java `PropertyReader` parity).
   static const String FIGMA_TOKEN = 'FIGMA_TOKEN';
 
@@ -674,6 +677,7 @@ class PropertyNames {
     FIGMA_OAUTH_SCOPES,
     FIGMA_REDIRECT_URI,
     FIGMA_SCOPE,
+    FIGMA_PLUGIN_BRIDGE_TOKEN,
     FIGMA_TOKEN,
     GEMINI_API_KEY,
     GEMINI_BASE_PATH,

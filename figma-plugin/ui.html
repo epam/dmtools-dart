@@ -25,7 +25,24 @@
       // manifest.json networkAccess.devAllowedDomains.
       const DEFAULT_BASE = 'http://localhost:39518';
       const baseUrlInput = document.getElementById('baseUrl');
-      let base = normalizeBase(localStorage.getItem('dmtoolsFigmaBridgeUrl')) || DEFAULT_BASE;
+      // Figma hosts the plugin UI on a data: URL, where touching localStorage
+      // throws SecurityError ("Storage is disabled inside 'data:' URLs").
+      // Persisting the URL is a convenience; it must never break the panel.
+      function storedBase() {
+        try {
+          return localStorage.getItem('dmtoolsFigmaBridgeUrl');
+        } catch (error) {
+          return null;
+        }
+      }
+      function rememberBase(value) {
+        try {
+          localStorage.setItem('dmtoolsFigmaBridgeUrl', value);
+        } catch (error) {
+          // storage unavailable — the default URL is used next time
+        }
+      }
+      let base = normalizeBase(storedBase()) || DEFAULT_BASE;
       baseUrlInput.value = base;
       const tokenInput = document.getElementById('token');
       const status = document.getElementById('status');
@@ -74,7 +91,7 @@
           return;
         }
         base = normalized;
-        localStorage.setItem('dmtoolsFigmaBridgeUrl', base);
+        rememberBase(base);
         try {
           const response = await fetch(`${base}/v1/status`, {
             headers: authHeaders(),

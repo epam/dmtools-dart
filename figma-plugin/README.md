@@ -47,7 +47,10 @@ from DMTools through an authenticated loopback HTTP bridge.
 
 The bridge binds to `127.0.0.1:39518` unless `--host` / `FIGMA_PLUGIN_BRIDGE_BIND`
 says otherwise; requests require the bearer token. The plugin manifest permits
-only the listed endpoints (`localhost` / `127.0.0.1` by default) for development. Stop the
+only the listed endpoints (`http://localhost:39518` by default) for development.
+Figma rejects raw IPs such as `127.0.0.1` in `devAllowedDomains` ("must be a valid
+URL"), so the plugin must reach the bridge through `localhost` even though the
+bridge itself binds to `127.0.0.1`. Stop the
 bridge process when finished. Actions time out after 45 seconds. Batches run in
 order; if an action fails, earlier edits remain and the error includes the
 failed action index. A timed-out operation may still finish in Figma; verify

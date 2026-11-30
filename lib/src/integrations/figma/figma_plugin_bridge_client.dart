@@ -24,7 +24,9 @@ class FigmaPluginBridgeClient {
   /// Bridge base URL (injectable for tests).
   final String baseUrl;
 
-  /// Request deadline, shorter than the bridge's action timeout.
+  /// Request deadline, longer than the bridge's action timeout so the
+  /// bridge's own timeout response (with `requestId`) arrives first
+  /// instead of a local `TimeoutException`.
   final Duration timeout;
 
   /// Runs validated actions in the currently open document.

@@ -8,6 +8,11 @@ import 'package:test/test.dart';
 /// Dart launcher must keep doing so, or every agent prompt of the form
 /// `dmtools tool <<EOF {json} EOF` fails with "required parameter is missing".
 void main() {
+  _stdinPayloadArgsTests();
+  _heredocEndToEndTests();
+}
+
+void _stdinPayloadArgsTests() {
   group('stdinPayloadArgs', () {
     test('does not touch a terminal stdin', () async {
       var read = false;
@@ -40,7 +45,9 @@ void main() {
       }
     });
   });
+}
 
+void _heredocEndToEndTests() {
   group('dmtools <tool> <<EOF (end to end)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('dmtools_stdin_'));
@@ -49,11 +56,11 @@ void main() {
     test('a heredoc payload reaches the tool like --data does', () async {
       final file = File('${tmp.path}/note.txt')
         ..writeAsStringSync('stdin payload content');
-      final process = await Process.start(
-        Platform.resolvedExecutable,
-        ['run', 'bin/dmtools.dart', 'file_read'],
-        workingDirectory: Directory.current.path,
-      );
+      final process = await Process.start(Platform.resolvedExecutable, [
+        'run',
+        'bin/dmtools.dart',
+        'file_read',
+      ], workingDirectory: Directory.current.path);
       process.stdin.writeln(jsonEncode({'path': file.path}));
       await process.stdin.close();
       final output = await process.stdout.transform(utf8.decoder).join();
@@ -62,21 +69,25 @@ void main() {
       expect(output, contains('stdin payload content'));
     });
 
-    test('no payload on a closed empty stdin leaves the tool untouched',
-        () async {
-      // A closed-but-empty pipe must not inject `--stdin-data` (an empty
-      // payload would otherwise shadow a named argument).
-      final file = File('${tmp.path}/note.txt')
-        ..writeAsStringSync('named args');
-      final process = await Process.start(
-        Platform.resolvedExecutable,
-        ['run', 'bin/dmtools.dart', 'file_read', '--path', file.path],
-        workingDirectory: Directory.current.path,
-      );
-      await process.stdin.close();
-      final output = await process.stdout.transform(utf8.decoder).join();
-      expect(await process.exitCode, 0, reason: output);
-      expect(output, contains('named args'));
-    });
+    test(
+      'no payload on a closed empty stdin leaves the tool untouched',
+      () async {
+        // A closed-but-empty pipe must not inject `--stdin-data` (an empty
+        // payload would otherwise shadow a named argument).
+        final file = File('${tmp.path}/note.txt')
+          ..writeAsStringSync('named args');
+        final process = await Process.start(Platform.resolvedExecutable, [
+          'run',
+          'bin/dmtools.dart',
+          'file_read',
+          '--path',
+          file.path,
+        ], workingDirectory: Directory.current.path);
+        await process.stdin.close();
+        final output = await process.stdout.transform(utf8.decoder).join();
+        expect(await process.exitCode, 0, reason: output);
+        expect(output, contains('named args'));
+      },
+    );
   });
 }

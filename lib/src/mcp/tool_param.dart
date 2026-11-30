@@ -18,6 +18,9 @@ class ToolParam {
   /// Alternate invocation names for the same parameter.
   final List<String> aliases;
 
+  /// Optional JSON Schema for array elements.
+  final Map<String, dynamic>? items;
+
   /// Creates a tool parameter.
   const ToolParam({
     required this.name,
@@ -25,11 +28,13 @@ class ToolParam {
     this.required = true,
     this.type = 'string',
     this.aliases = const [],
+    this.items,
   });
 
   /// Converts to a JSON Schema property object.
   Map<String, dynamic> toJson() => {
         'type': type,
         'description': description,
+        if (items != null) 'items': items,
       };
 }

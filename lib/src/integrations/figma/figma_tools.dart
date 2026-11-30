@@ -20,6 +20,8 @@ import '../../mcp/tool_definition.dart';
 import '../../mcp/tool_param.dart';
 import 'figma_client.dart';
 import 'figma_oauth.dart';
+import 'figma_plugin_bridge_client.dart';
+import 'figma_plugin_tools.dart';
 
 /// Returns all Figma MCP tool definitions.
 ///
@@ -34,6 +36,7 @@ List<ToolDefinition> figmaTools() => [
       ..._contentTools(),
       ..._listingTools(),
       ..._structureAnalysisTools(),
+      ...figmaPluginEditingTools(),
       ..._legacyFileTools(),
       ..._legacyImageCommentTools(),
       ..._legacyStyleTools(),
@@ -589,6 +592,10 @@ class FigmaToolExecutor {
   ])  : _reader = reader ?? PropertyReader(),
         _exchange = exchange ?? FigmaOAuth2Exchange();
 
+  late final FigmaPluginBridgeClient _pluginBridge = FigmaPluginBridgeClient(
+    token: _reader.getFigmaPluginBridgeToken(),
+  );
+
   /// Executes [toolName] with [args], returning the tool's result.
   ///
   /// Throws [ArgumentError] for an unknown Figma tool name.
@@ -773,6 +780,13 @@ class FigmaToolExecutor {
         _client.getVariableCollections(a['key'] as String),
     'figma_get_library_components': (a) =>
         _client.getLibraryComponents(a['library_key'] as String),
+    'figma_execute_actions': (a) => _pluginBridge.executeActions(
+          expectedFileName: a['expectedFileName'] as String? ?? '',
+          actions: a['actions'] is List ? a['actions'] as List : const [],
+        ),
+    'figma_get_selection': (a) =>
+        _pluginBridge.getSelection(a['expectedFileName'] as String? ?? ''),
+    'figma_plugin_status': (_) => _pluginBridge.status(),
     'figma_export_image': (a) => _client.exportImage(
           a['key'] as String,
           format: a['format'] as String?,

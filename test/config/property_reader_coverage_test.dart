@@ -336,6 +336,7 @@ void _testFigmaGetters() {
       expect(reader.getFigmaOAuth2AccessToken(), isNull);
       expect(reader.getFigmaOAuth2Scopes(), isNull);
       expect(reader.getFigmaRedirectUri(), isNull);
+      expect(reader.getFigmaPluginBridgeToken(), isNull);
     });
 
     test('with overrides', () {
@@ -348,6 +349,7 @@ void _testFigmaGetters() {
         'FIGMA_OAUTH_ACCESS_TOKEN': 'access',
         'FIGMA_SCOPE': 'file_read',
         'FIGMA_REDIRECT_URI': 'https://app/cb',
+        'FIGMA_PLUGIN_BRIDGE_TOKEN': 'local-bridge-token',
       });
       expect(reader.getFigmaBasePath(), 'https://figma.example.com');
       expect(reader.getFigmaApiKey(), 'fg-tok');
@@ -357,6 +359,10 @@ void _testFigmaGetters() {
       expect(reader.getFigmaOAuth2AccessToken(), 'access');
       expect(reader.getFigmaOAuth2Scopes(), 'file_read');
       expect(reader.getFigmaRedirectUri(), 'https://app/cb');
+      expect(
+        reader.getFigmaPluginBridgeToken(),
+        'local-bridge-token',
+      );
     });
   });
 }

@@ -472,6 +472,10 @@ extension PropertyReaderGetters on PropertyReader {
   /// Figma API key. Key: `FIGMA_TOKEN`.
   String? getFigmaApiKey() => getValue(PropertyNames.FIGMA_TOKEN);
 
+  /// Local Figma plugin bridge credential.
+  String? getFigmaPluginBridgeToken() =>
+      getValue(PropertyNames.FIGMA_PLUGIN_BRIDGE_TOKEN);
+
   /// Figma OAuth2 client ID. Key: `FIGMA_CLIENT_ID`.
   String? getFigmaClientId() => getValue(PropertyNames.FIGMA_CLIENT_ID);
 

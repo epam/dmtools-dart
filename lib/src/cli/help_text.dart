@@ -10,6 +10,7 @@ DMTools CLI Wrapper
 Usage:
   dmtools list                           # List available MCP tools
   dmtools doctor                         # Check current directory configuration
+  dmtools figma-plugin-bridge            # Run the local Figma Plugin API bridge
   dmtools upgrade [version]              # Upgrade dmtools (alias: update)
   dmtools run <json-file>                # Execute job with JSON config file
   dmtools run <job-name> [--key value]   # Execute a registered job without a config file
@@ -42,6 +43,7 @@ Environment Variables:
   DMTOOLS_VERSION         Version to install with `upgrade` (default: latest)
   DMTOOLS_UPGRADE_DRY_RUN=true       Print the upgrade plan without installing
   DMTOOLS_INSTALL_SCRIPT_URL         Override the install.sh URL used by `upgrade`
+  FIGMA_PLUGIN_BRIDGE_TOKEN           Local bridge bearer token (32+ characters)
 
 Environment Files:
   The tool automatically loads environment variables from dmtools.env

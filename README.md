@@ -131,6 +131,15 @@ The full per-integration variable matrix (auth secrets plus sandbox-target
 `DMTOOLS_IT_*` variables) lives in
 [test/integration/README.md](test/integration/README.md).
 
+### Figma canvas editing
+
+Figma REST is read-mostly and cannot edit canvas nodes. DMTools exposes edit
+actions through a companion development plugin and authenticated loopback
+bridge. It requires an open Figma Design file and the plugin panel to remain
+connected; it is not headless/CI editing. See
+[figma-plugin/README.md](figma-plugin/README.md) for setup and supported
+operations.
+
 ## Tracker routing
 
 Ticket tools live behind a tracker-agnostic surface: the core ticket tools of

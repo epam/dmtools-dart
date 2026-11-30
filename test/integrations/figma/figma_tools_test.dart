@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dmtools/dmtools.dart';
 import 'package:test/test.dart';
 
@@ -29,9 +31,14 @@ ToolDefinition toolNamed(String name) =>
 
 /// Catalog shape: tool count, order, and integration ownership.
 void catalogTests() {
+  _catalogOrderTest();
+  _catalogEditingSchemaTest();
+  _catalogOwnershipTest();
+}
+
+void _catalogOrderTest() {
   group('figmaTools catalog', () {
     final tools = figmaTools();
-
     test('registers the Java catalog first, then the legacy REST tools', () {
       expect(tools.map((t) => t.name), [
         // Java auth + user tools.
@@ -59,6 +66,10 @@ void catalogTests() {
         // Java structure-analysis tools.
         'figma_get_layers',
         'figma_get_layers_batch',
+        // Plugin API editing bridge.
+        'figma_execute_actions',
+        'figma_get_selection',
+        'figma_plugin_status',
         // Legacy Dart REST-shaped tools.
         'figma_get_file',
         'figma_get_file_nodes',
@@ -75,7 +86,31 @@ void catalogTests() {
         'figma_get_library_components',
       ]);
     });
+  });
+}
 
+void _catalogEditingSchemaTest() {
+  group('figma editing tool schema', () {
+    test('declares the file guard and action batch as required', () {
+      final tool = toolNamed('figma_execute_actions');
+      expect(
+        tool.params.map((param) => param.name),
+        ['expectedFileName', 'actions'],
+      );
+      expect(tool.params.every((param) => param.required), isTrue);
+      expect(tool.params.last.type, 'array');
+      expect(tool.params.last.toJson()['items'], {'type': 'object'});
+      expect(toolNamed('figma_get_selection').requiredParams, [
+        'expectedFileName',
+      ]);
+      expect(toolNamed('figma_plugin_status').params, isEmpty);
+    });
+  });
+}
+
+void _catalogOwnershipTest() {
+  group('figmaTools catalog', () {
+    final tools = figmaTools();
     test('every tool belongs to the figma integration', () {
       expect(tools.every((t) => t.integration == 'figma'), isTrue);
     });
@@ -253,6 +288,19 @@ void executorRoutingTests() {
     test('routes figma_get_file with key', () async {
       await f.executor.execute('figma_get_file', {'key': 'aBc123'});
       expect(f.spy.calls, ['getFile:aBc123']);
+    });
+
+    test('edit tools report missing target or local bridge credentials',
+        () async {
+      final invalid = jsonDecode(await f.executor.execute(
+        'figma_execute_actions',
+        {'actions': []},
+      ) as String);
+      expect(invalid, {'error': 'expectedFileName is required'});
+      final status = jsonDecode(
+        await f.executor.execute('figma_plugin_status', {}) as String,
+      );
+      expect(status['error'], contains('FIGMA_PLUGIN_BRIDGE_TOKEN'));
     });
 
     test('routes figma_get_file_nodes with key, node_ids', () async {

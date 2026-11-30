@@ -53,46 +53,76 @@ void _testRoutingAndConfig() {
 
     tearDown(() => PropertyReader.clearOverrides());
 
-    test('unsupported tool returns error JSON', () {
-      expect(
-        jsonDecode(tools.dispatch('figma_mystery', {})),
-        {'error': 'Unsupported Figma tool: figma_mystery'},
-      );
-    });
+    _registerUnsupportedToolTest(() => tools);
+    _registerHandlerCatalogTest(() => tools);
+    _registerEditConfigTests(() => tools);
+    _registerUnconfiguredTest(() => tools);
+  });
+}
 
-    test('handlers map exposes the full Java tool catalog', () {
-      expect(tools.handlers.keys, [
-        'figma_oauth2_get_auth_url',
-        'figma_oauth2_exchange_code',
-        'figma_test',
-        'figma_me',
-        'figma_get_screen_source',
-        'figma_download_node_image',
-        'figma_download_image_of_file',
-        'figma_get_file_structure',
-        'figma_get_icons',
-        'figma_get_image_fills',
-        'figma_render_nodes',
-        'figma_download_image_as_file',
-        'figma_get_svg_content',
-        'figma_get_node_details',
-        'figma_get_text_content',
-        'figma_get_styles',
-        'figma_get_layers',
-        'figma_get_layers_batch',
-        'figma_get_node_children',
-        'figma_list_team_projects',
-        'figma_list_project_files',
-        'figma_get_file_comments',
-      ]);
-    });
+void _registerUnsupportedToolTest(FigmaSyncTools Function() tools) {
+  test('unsupported tool returns error JSON', () {
+    expect(
+      jsonDecode(tools().dispatch('figma_mystery', {})),
+      {'error': 'Unsupported Figma tool: figma_mystery'},
+    );
+  });
+}
 
-    test('figma not configured returns error JSON', () {
-      expect(
-        jsonDecode(tools.dispatch('figma_me', {})),
-        {'error': 'Figma not configured'},
-      );
-    });
+void _registerHandlerCatalogTest(FigmaSyncTools Function() tools) {
+  test('handlers map exposes the full Java tool catalog', () {
+    expect(tools().handlers.keys, [
+      'figma_oauth2_get_auth_url',
+      'figma_oauth2_exchange_code',
+      'figma_test',
+      'figma_me',
+      'figma_get_screen_source',
+      'figma_download_node_image',
+      'figma_download_image_of_file',
+      'figma_get_file_structure',
+      'figma_get_icons',
+      'figma_get_image_fills',
+      'figma_render_nodes',
+      'figma_download_image_as_file',
+      'figma_get_svg_content',
+      'figma_get_node_details',
+      'figma_get_text_content',
+      'figma_get_styles',
+      'figma_get_layers',
+      'figma_get_layers_batch',
+      'figma_get_node_children',
+      'figma_list_team_projects',
+      'figma_list_project_files',
+      'figma_get_file_comments',
+      'figma_execute_actions',
+      'figma_get_selection',
+      'figma_plugin_status',
+    ]);
+  });
+}
+
+void _registerEditConfigTests(FigmaSyncTools Function() tools) {
+  test('edit tools validate the target and require bridge credentials', () {
+    expect(
+      jsonDecode(tools().dispatch('figma_execute_actions', {
+        'expectedFileName': 'Design',
+        'actions': [],
+      })),
+      {'error': 'actions must contain 1–100 action objects'},
+    );
+    expect(
+      jsonDecode(tools().dispatch('figma_plugin_status', {}))['error'],
+      contains('FIGMA_PLUGIN_BRIDGE_TOKEN'),
+    );
+  });
+}
+
+void _registerUnconfiguredTest(FigmaSyncTools Function() tools) {
+  test('figma not configured returns error JSON', () {
+    expect(
+      jsonDecode(tools().dispatch('figma_me', {})),
+      {'error': 'Figma not configured'},
+    );
   });
 }
 

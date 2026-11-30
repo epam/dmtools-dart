@@ -12,14 +12,28 @@
   </head>
   <body>
     <strong>DMTools Figma Bridge</strong>
+    <label for="baseUrl">Bridge URL</label>
+    <input id="baseUrl" type="url" autocomplete="off" placeholder="http://localhost:39518">
     <label for="token">Bridge token</label>
     <input id="token" type="password" autocomplete="off">
     <button id="connect">Connect</button>
-    <div id="status">Enter the token configured in dmtools.env.</div>
+    <div id="status">Enter the bridge URL and token configured in dmtools.env.</div>
     <script>
-      const base = 'http://localhost:39518';
+      // Bridge endpoint. Defaults to loopback; persist any override so a
+      // bridge bound to a VPN/LAN address (dmtools figma-plugin-bridge --host)
+      // survives plugin restarts. The host must also be allow-listed in
+      // manifest.json networkAccess.devAllowedDomains.
+      const DEFAULT_BASE = 'http://localhost:39518';
+      const baseUrlInput = document.getElementById('baseUrl');
+      let base = normalizeBase(localStorage.getItem('dmtoolsFigmaBridgeUrl')) || DEFAULT_BASE;
+      baseUrlInput.value = base;
       const tokenInput = document.getElementById('token');
       const status = document.getElementById('status');
+
+      function normalizeBase(value) {
+        const trimmed = String(value || '').trim().replace(/\/+$/, '');
+        return trimmed && /^https?:\/\//i.test(trimmed) ? trimmed : '';
+      }
       let connected = false;
       let busy = false;
       let polling = false;
@@ -54,6 +68,13 @@
       }
 
       document.getElementById('connect').onclick = async () => {
+        const normalized = normalizeBase(baseUrlInput.value);
+        if (!normalized) {
+          status.textContent = 'Bridge URL must start with http:// or https://';
+          return;
+        }
+        base = normalized;
+        localStorage.setItem('dmtoolsFigmaBridgeUrl', base);
         try {
           const response = await fetch(`${base}/v1/status`, {
             headers: authHeaders(),

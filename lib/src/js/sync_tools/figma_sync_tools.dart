@@ -17,7 +17,7 @@ import '../../config/property_reader_getters.dart';
 import '../../integrations/figma/figma_document.dart';
 import '../../integrations/figma/figma_http_client.dart';
 import '../../integrations/figma/figma_oauth.dart';
-import '../../integrations/figma/figma_plugin_bridge.dart';
+import '../../integrations/figma/figma_plugin_bridge_client.dart';
 import '../../integrations/figma/figma_transfer.dart';
 import '../../integrations/figma/figma_url.dart';
 import '../sync_http_client.dart';
@@ -32,9 +32,9 @@ class FigmaSyncTools {
   FigmaSyncTools(
     this._reader, {
     String? pluginBridgeUrl,
-  }) : _pluginBridgeUrl = pluginBridgeUrl ??
-            'http://${InternetAddress.loopbackIPv4.address}:'
-                '$figmaPluginBridgePort';
+  }) : _pluginBridgeUrl = normalizePluginBridgeUrl(
+          pluginBridgeUrl ?? _reader.getFigmaPluginBridgeUrl(),
+        );
 
   /// Tool executors; config is resolved inside each handler.
   Map<String, String Function(Map<String, dynamic> args)> get handlers => {

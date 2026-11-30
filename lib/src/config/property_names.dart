@@ -8,6 +8,8 @@
 /// reader literal is not declared here.
 library;
 
+import 'property_names_figma_bridge.dart';
+
 /// Configuration property names (Java `PropertyReader` constant parity).
 class PropertyNames {
   PropertyNames._();
@@ -678,6 +680,7 @@ class PropertyNames {
     FIGMA_REDIRECT_URI,
     FIGMA_SCOPE,
     FIGMA_PLUGIN_BRIDGE_TOKEN,
+    ...figmaPluginBridgeProperties, // see property_names_figma_bridge.dart
     FIGMA_TOKEN,
     GEMINI_API_KEY,
     GEMINI_BASE_PATH,

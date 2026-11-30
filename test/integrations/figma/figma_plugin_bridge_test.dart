@@ -29,6 +29,78 @@ void main() {
     _registerClientHttpErrorTest();
     _registerClientValidationTest();
     _registerClientTransportTests();
+    _registerHostTests();
+    _registerUrlConfigTests();
+  });
+}
+
+void _registerHostTests() {
+  test('binds to an explicit host and reports it in uri', () async {
+    final host = await resolveFigmaPluginBridgeHost('0.0.0.0');
+    final bridge = await FigmaPluginBridgeServer.bind(
+      token: _token,
+      port: 0,
+      host: '0.0.0.0',
+    );
+    try {
+      expect(bridge.bindAddress, host);
+      expect(bridge.uri.host, '0.0.0.0');
+      expect(bridge.uri.port, greaterThan(0));
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  test('blank host falls back to loopback', () async {
+    expect(
+      await resolveFigmaPluginBridgeHost('  '),
+      InternetAddress.loopbackIPv4,
+    );
+    expect(
+      await resolveFigmaPluginBridgeHost(null),
+      InternetAddress.loopbackIPv4,
+    );
+  });
+
+  test('unresolvable host name is an ArgumentError', () async {
+    await expectLater(
+      resolveFigmaPluginBridgeHost('no-such-host.invalid.'),
+      throwsArgumentError,
+    );
+  });
+}
+
+void _registerUrlConfigTests() {
+  test('normalizes FIGMA_PLUGIN_BRIDGE_URL', () {
+    expect(normalizePluginBridgeUrl(null), figmaPluginBridgeDefaultUrl);
+    expect(normalizePluginBridgeUrl('  '), figmaPluginBridgeDefaultUrl);
+    expect(
+      normalizePluginBridgeUrl(' https://bridge.example.com:8443/ '),
+      'https://bridge.example.com:8443',
+    );
+    expect(figmaPluginBridgeDefaultUrl, 'http://127.0.0.1:39518');
+  });
+
+  test('async client reaches a bound host through its configured baseUrl',
+      () async {
+    final bridge = await FigmaPluginBridgeServer.bind(
+      token: _token,
+      port: 0,
+      host: '0.0.0.0',
+    );
+    try {
+      final client = FigmaPluginBridgeClient(
+        token: _token,
+        baseUrl: normalizePluginBridgeUrl(
+          'http://127.0.0.1:${bridge.uri.port}/',
+        ),
+      );
+      final status = jsonDecode(await client.status()) as Map<String, dynamic>;
+      expect(status['running'], true);
+      expect(status['pluginConnected'], false);
+    } finally {
+      await bridge.close();
+    }
   });
 }
 

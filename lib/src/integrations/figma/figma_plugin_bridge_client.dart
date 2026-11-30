@@ -7,16 +7,25 @@ import 'dart:io';
 
 import 'figma_plugin_bridge.dart';
 
-/// Sends authenticated Figma edit and status requests to the local bridge.
+/// Default bridge base URL: loopback on the default port.
+String get figmaPluginBridgeDefaultUrl =>
+    'http://${InternetAddress.loopbackIPv4.address}:$figmaPluginBridgePort';
+
+/// Normalizes a configured bridge URL: trims, drops trailing slashes, falls
+/// back to [figmaPluginBridgeDefaultUrl] when unset or blank.
+String normalizePluginBridgeUrl(String? configured) {
+  final value = (configured ?? '').trim().replaceFirst(RegExp(r'/+$'), '');
+  return value.isEmpty ? figmaPluginBridgeDefaultUrl : value;
+}
+
+/// Sends authenticated Figma edit and status requests to the bridge.
 class FigmaPluginBridgeClient {
   /// Creates a client.
   FigmaPluginBridgeClient({
     required this.token,
     String? baseUrl,
     this.timeout = const Duration(seconds: 50),
-  }) : baseUrl = baseUrl ??
-            'http://${InternetAddress.loopbackIPv4.address}:'
-                '$figmaPluginBridgePort';
+  }) : baseUrl = baseUrl ?? figmaPluginBridgeDefaultUrl;
 
   /// Bridge bearer token.
   final String? token;

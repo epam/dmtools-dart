@@ -360,7 +360,7 @@ async function executeActions(figmaApi, command) {
 }
 
 if (typeof figma !== 'undefined') {
-  figma.showUI(__html__, {width: 360, height: 260});
+  figma.showUI(__html__, {width: 360, height: 320});
   figma.ui.onmessage = async (message) => {
     if (message?.type !== 'execute') return;
     const outcome = await executeActions(figma, message.command);

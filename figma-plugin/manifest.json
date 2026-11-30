@@ -9,8 +9,7 @@
   "networkAccess": {
     "allowedDomains": ["none"],
     "devAllowedDomains": [
-      "http://localhost:39518",
-      "http://127.0.0.1:39518"
+      "http://localhost:39518"
     ]
   }
 }

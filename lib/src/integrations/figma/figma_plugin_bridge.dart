@@ -1,4 +1,8 @@
-/// Loopback HTTP bridge between DMTools and the Figma development plugin.
+/// HTTP bridge between DMTools and the Figma development plugin.
+///
+/// Binds to loopback by default; pass [bindHost] to listen on another
+/// interface (VPN/Tailscale address, reverse-proxied host) so a remote
+/// DMTools runner can reach a Figma desktop that is not on the same machine.
 library;
 
 import 'dart:async';
@@ -10,18 +14,49 @@ import 'dart:typed_data';
 /// Default local port used by the Figma plugin and its manifest.
 const figmaPluginBridgePort = 39518;
 
+/// Default bind address: loopback only.
+const figmaPluginBridgeDefaultHost = '127.0.0.1';
+
+/// Resolves a configured bridge host into a bindable [InternetAddress].
+///
+/// Accepts an IPv4/IPv6 literal or a hostname (`0.0.0.0`, `tailscale0` DNS
+/// name). An empty or blank value falls back to loopback. Throws
+/// [ArgumentError] for an unresolvable name so the CLI can report it instead
+/// of silently binding elsewhere.
+Future<InternetAddress> resolveFigmaPluginBridgeHost(String? host) async {
+  final value = (host ?? '').trim();
+  if (value.isEmpty) return InternetAddress.loopbackIPv4;
+  try {
+    return InternetAddress(value);
+  } on ArgumentError {
+    final List<InternetAddress> lookup;
+    try {
+      lookup = await InternetAddress.lookup(value);
+    } on SocketException catch (error) {
+      throw ArgumentError.value(
+          host, 'host', 'did not resolve: ${error.message}');
+    }
+    if (lookup.isEmpty) {
+      throw ArgumentError.value(host, 'host', 'did not resolve to an address');
+    }
+    return lookup.first;
+  }
+}
+
 /// HTTP server that queues DMTools actions for the open Figma plugin.
 class FigmaPluginBridgeServer {
   FigmaPluginBridgeServer._(
     this._server,
     this._token,
     this._actionTimeout,
+    this._bindAddress,
   ) {
     _server.listen(_handleRequest);
   }
 
   final HttpServer _server;
   final String _token;
+  final InternetAddress _bindAddress;
   final Duration _actionTimeout;
   final Queue<_FigmaPluginActionRequest> _queue =
       Queue<_FigmaPluginActionRequest>();
@@ -31,27 +66,34 @@ class FigmaPluginBridgeServer {
   String? _activeRequestId;
   var _nextId = 0;
 
-  /// URL at which this loopback-only server is listening.
+  /// Address the listener is bound to (`127.0.0.1` unless overridden).
+  InternetAddress get bindAddress => _bindAddress;
+
+  /// URL at which this server is listening.
   Uri get uri => Uri(
         scheme: 'http',
-        host: InternetAddress.loopbackIPv4.address,
+        host: _bindAddress.address,
         port: _server.port,
       );
 
   /// Completes when the underlying HTTP listener closes.
   Future<void> get done => _closed.future;
 
-  /// Starts the bridge on loopback. Tokens must be at least 32 characters.
+  /// Starts the bridge. Tokens must be at least 32 characters.
+  ///
+  /// [host] is optional and loopback by default; [port] 0 picks a free port.
   static Future<FigmaPluginBridgeServer> bind({
     required String token,
     int port = figmaPluginBridgePort,
     Duration actionTimeout = const Duration(seconds: 45),
+    String? host,
   }) async {
     if (token.length < 32) {
       throw ArgumentError.value(token.length, 'token.length', 'must be >= 32');
     }
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
-    return FigmaPluginBridgeServer._(server, token, actionTimeout);
+    final address = await resolveFigmaPluginBridgeHost(host);
+    final server = await HttpServer.bind(address, port);
+    return FigmaPluginBridgeServer._(server, token, actionTimeout, address);
   }
 
   /// Stops the listener and fails outstanding operations.

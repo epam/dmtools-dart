@@ -9,6 +9,7 @@ library;
 import 'dart:convert';
 
 import 'property_names.dart';
+import 'property_names_figma_bridge.dart';
 import 'property_reader.dart';
 
 /// Splits a comma-separated value into an upper-case immutable set.
@@ -472,9 +473,16 @@ extension PropertyReaderGetters on PropertyReader {
   /// Figma API key. Key: `FIGMA_TOKEN`.
   String? getFigmaApiKey() => getValue(PropertyNames.FIGMA_TOKEN);
 
+  /// Address the Figma plugin bridge server binds to (`127.0.0.1` if unset).
+  String? getFigmaPluginBridgeBind() => getValue(figmaPluginBridgeBindProperty);
+
   /// Local Figma plugin bridge credential.
   String? getFigmaPluginBridgeToken() =>
       getValue(PropertyNames.FIGMA_PLUGIN_BRIDGE_TOKEN);
+
+  /// Base URL DMTools clients use to reach the Figma plugin bridge
+  /// (`http://127.0.0.1:39518` if unset).
+  String? getFigmaPluginBridgeUrl() => getValue(figmaPluginBridgeUrlProperty);
 
   /// Figma OAuth2 client ID. Key: `FIGMA_CLIENT_ID`.
   String? getFigmaClientId() => getValue(PropertyNames.FIGMA_CLIENT_ID);

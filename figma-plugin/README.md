@@ -15,18 +15,39 @@ from DMTools through an authenticated loopback HTTP bridge.
    dart run bin/dmtools.dart figma-plugin-bridge
    ```
 
+   By default the bridge listens on `127.0.0.1:39518` (loopback). To let a
+   Figma desktop on **another machine** connect, bind it to an address that
+   machine can reach (VPN / Tailscale / LAN):
+
+   ```sh
+   dart run bin/dmtools.dart figma-plugin-bridge --host 100.64.0.12 --port 39518
+   # or persist it: FIGMA_PLUGIN_BRIDGE_BIND=100.64.0.12 in dmtools.env
+   ```
+
+   On the DMTools side (CI runner or another workstation) point the clients
+   at the same address with `FIGMA_PLUGIN_BRIDGE_URL=http://100.64.0.12:39518`
+   in that machine's `dmtools.env`. The token must match on both sides. Keep a
+   non-loopback bridge on a trusted network or behind a TLS tunnel — the
+   bridge itself serves plain HTTP with bearer auth only.
+
 3. In Figma Design, select **Plugins → Development → Import plugin from
    manifest** and choose this folder's `manifest.json`. If Figma asks for a
    development plugin ID, generate one and keep it in your local manifest.
 4. Run **DMTools Figma Bridge** from **Plugins → Development**, paste the same
    token into the plugin panel, and click **Connect**. Keep the panel open.
+   The **Bridge URL** field defaults to `http://localhost:39518`; for a remote
+   bridge enter the address it is bound to (e.g. `http://100.64.0.12:39518`).
+   Development plugins only reach hosts listed in `manifest.json →
+   networkAccess.devAllowedDomains`, so add the remote host there before
+   importing the plugin; the value is remembered in the plugin's local storage.
 5. Call `figma_plugin_status` to verify the connection, then edit the exact
    open document with `figma_execute_actions`. `expectedFileName` must match
    the open file name exactly. File names are not unique identifiers, so
    confirm the correct document is open before applying edits.
 
-The bridge binds only to `127.0.0.1:39518`; requests require the bearer token.
-The plugin manifest permits that endpoint only for local development. Stop the
+The bridge binds to `127.0.0.1:39518` unless `--host` / `FIGMA_PLUGIN_BRIDGE_BIND`
+says otherwise; requests require the bearer token. The plugin manifest permits
+only the listed endpoints (`localhost` / `127.0.0.1` by default) for development. Stop the
 bridge process when finished. Actions time out after 45 seconds. Batches run in
 order; if an action fails, earlier edits remain and the error includes the
 failed action index. A timed-out operation may still finish in Figma; verify

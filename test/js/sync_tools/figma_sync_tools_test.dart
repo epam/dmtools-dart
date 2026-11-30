@@ -56,6 +56,7 @@ void _testRoutingAndConfig() {
     _registerUnsupportedToolTest(() => tools);
     _registerHandlerCatalogTest(() => tools);
     _registerEditConfigTests(() => tools);
+    _registerBridgeUrlConfigTest();
     _registerUnconfiguredTest(() => tools);
   });
 }
@@ -98,6 +99,28 @@ void _registerHandlerCatalogTest(FigmaSyncTools Function() tools) {
       'figma_get_selection',
       'figma_plugin_status',
     ]);
+  });
+}
+
+void _registerBridgeUrlConfigTest() {
+  test('FIGMA_PLUGIN_BRIDGE_URL overrides the loopback default', () async {
+    final server = EchoServer();
+    await server.start();
+    try {
+      const token = '0123456789abcdef0123456789abcdef';
+      PropertyReader.setOverrides({
+        'FIGMA_PLUGIN_BRIDGE_TOKEN': token,
+        'FIGMA_PLUGIN_BRIDGE_URL': ' http://127.0.0.1:${server.port}/ ',
+      });
+      final tools = FigmaSyncTools(PropertyReader());
+      // The echo server answers 200 with the request line; reaching it proves
+      // the configured URL (not the loopback default port) was used.
+      final result = tools.dispatch('figma_plugin_status', {});
+      expect(result, isNot(contains('error')));
+      expect(result, contains('/v1/status'));
+    } finally {
+      server.stop();
+    }
   });
 }
 

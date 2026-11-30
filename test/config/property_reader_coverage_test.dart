@@ -350,6 +350,8 @@ void _testFigmaGetters() {
         'FIGMA_SCOPE': 'file_read',
         'FIGMA_REDIRECT_URI': 'https://app/cb',
         'FIGMA_PLUGIN_BRIDGE_TOKEN': 'local-bridge-token',
+        'FIGMA_PLUGIN_BRIDGE_BIND': '100.64.0.12',
+        'FIGMA_PLUGIN_BRIDGE_URL': 'http://100.64.0.12:39518',
       });
       expect(reader.getFigmaBasePath(), 'https://figma.example.com');
       expect(reader.getFigmaApiKey(), 'fg-tok');
@@ -362,6 +364,11 @@ void _testFigmaGetters() {
       expect(
         reader.getFigmaPluginBridgeToken(),
         'local-bridge-token',
+      );
+      expect(reader.getFigmaPluginBridgeBind(), '100.64.0.12');
+      expect(
+        reader.getFigmaPluginBridgeUrl(),
+        'http://100.64.0.12:39518',
       );
     });
   });

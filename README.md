@@ -136,7 +136,9 @@ The full per-integration variable matrix (auth secrets plus sandbox-target
 Figma REST is read-mostly and cannot edit canvas nodes. DMTools exposes edit
 actions through a companion development plugin and authenticated loopback
 bridge. It requires an open Figma Design file and the plugin panel to remain
-connected; it is not headless/CI editing. See
+connected; it is not headless/CI editing. The bridge is loopback by default; a
+remote Figma desktop is reached with `figma-plugin-bridge --host <addr>` on the
+Figma machine and `FIGMA_PLUGIN_BRIDGE_URL=<addr>` on the DMTools side. See
 [figma-plugin/README.md](figma-plugin/README.md) for setup and supported
 operations.
 

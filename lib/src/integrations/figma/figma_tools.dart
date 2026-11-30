@@ -594,6 +594,7 @@ class FigmaToolExecutor {
 
   late final FigmaPluginBridgeClient _pluginBridge = FigmaPluginBridgeClient(
     token: _reader.getFigmaPluginBridgeToken(),
+    baseUrl: normalizePluginBridgeUrl(_reader.getFigmaPluginBridgeUrl()),
   );
 
   /// Executes [toolName] with [args], returning the tool's result.

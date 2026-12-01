@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Figma plugin bridge: `export_node` action (`nodeId`, `format` `PNG`|`JPG`,
+  `scale` 0.01–4) renders a node through `exportAsync`. `figma_execute_actions`
+  writes the image to a file and returns its `path` instead of inline base64,
+  so agents can check a design visually without Figma REST (no token or REST
+  rate limit involved).
+
 ### Changed
 
 - Agent-action JS: `require` in dispatched functions resolves from the declaring module's directory (gh-409). Config action paths (`thenAction`, `preJSAction`, `postJSAction`, `preCliJSAction`) rebase to the config file's directory when the file exists there; otherwise the CWD-relative path is kept. If a file exists in both the config directory and the CWD, the config-directory copy now wins.

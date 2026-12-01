@@ -74,6 +74,13 @@ class CliDispatcher {
 
   static bool _stdoutIsTty() => stdout.hasTerminal;
 
+  /// Returns the direct tool index, ignoring leading verbosity flags.
+  int? directToolInvocationIndex(List<String> args) {
+    final stripped = _stripLeadingShellFlags(args);
+    if (stripped.isEmpty || _handlers.containsKey(stripped.first)) return null;
+    return args.length - stripped.length;
+  }
+
   /// Dispatches [args], writing command output, and returns the exit code
   /// (`0` on success, `1` on error or an as-yet-unimplemented command).
   ///

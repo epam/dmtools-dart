@@ -8,10 +8,17 @@ import 'package:dmtools/dmtools.dart';
 /// delegates to [CliDispatcher] and exits with the returned code. The full
 /// JobRunner-compatible command surface lands across Phases 2–4.
 Future<void> main(List<String> args) async {
-  // Piped/heredoc JSON (`dmtools tool <<EOF … EOF`) is forwarded as
-  // `--stdin-data`, exactly as the Java launcher does. Must happen before the
-  // dispatcher runs; a TTY never blocks.
-  args = [...args, ...await readStdinPayloadArgs()];
+  final dispatcher = CliDispatcher();
+  // The Java wrapper reads stdin only for direct tool invocations, and
+  // processes explicit command-line arguments after the piped payload.
+  final commandIndex = dispatcher.directToolInvocationIndex(args);
+  if (commandIndex != null) {
+    args = insertStdinPayloadArgs(
+      args,
+      await readStdinPayloadArgs(),
+      commandIndex: commandIndex,
+    );
+  }
   // Must complete while the event loop is alive: once a QuickJS host
   // callback blocks the main isolate, Isolate.spawn can no longer progress.
   await SyncHttpBridge.shared.boot();
@@ -22,5 +29,5 @@ Future<void> main(List<String> args) async {
   // private pools instead (JsRunConfig.pool); unbooted pools fall back to
   // the documented inline/sequential execution rather than failing
   // engine wiring.
-  exit(await CliDispatcher().dispatch(args));
+  exit(await dispatcher.dispatch(args));
 }

@@ -11,16 +11,9 @@ import 'dart:io';
 /// EOF
 /// ```
 ///
-/// The Java launcher (`dmtools.sh`, "Check if STDIN has data") has always done
-/// this; the Dart launcher used to (`stdin.transform(utf8.decoder)`), then
-/// dropped it together with the "Dart-only deviations" in the Java-exact
-/// argument-parsing pass — which silently broke every agent prompt that feeds
-/// a tool through a heredoc. The dispatcher already merges `--stdin-data` like
-/// `--data`, so this only restores the plumbing in front of it.
-///
-/// Mirrors the Java wrapper exactly: when stdin is not a terminal, read it;
-/// when non-empty, append `--stdin-data <payload>` to the argument list.
-/// Nothing is read on a TTY, so interactive use never blocks.
+/// The Java launcher (`dmtools.sh`, "Check if STDIN has data") forwards stdin
+/// only for direct tool invocations. The caller must gate this on the
+/// dispatcher's direct-tool path; a TTY is never read.
 Future<List<String>> stdinPayloadArgs({
   required bool stdinIsTerminal,
   required Future<String> Function() readStdin,
@@ -29,6 +22,21 @@ Future<List<String>> stdinPayloadArgs({
   final payload = (await readStdin()).trim();
   if (payload.isEmpty) return const [];
   return ['--stdin-data', payload];
+}
+
+/// Inserts stdin arguments immediately after the tool name, before explicit
+/// `--data` and named arguments so those command-line values take precedence.
+List<String> insertStdinPayloadArgs(
+  List<String> args,
+  List<String> stdinArgs, {
+  required int commandIndex,
+}) {
+  if (stdinArgs.isEmpty) return args;
+  return [
+    ...args.take(commandIndex + 1),
+    ...stdinArgs,
+    ...args.skip(commandIndex + 1),
+  ];
 }
 
 /// Convenience for the entry point: reads [Stdin] when it is piped.

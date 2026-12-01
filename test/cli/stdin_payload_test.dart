@@ -9,7 +9,9 @@ import 'package:test/test.dart';
 /// `dmtools tool <<EOF {json} EOF` fails with "required parameter is missing".
 void main() {
   _stdinPayloadArgsTests();
-  _heredocEndToEndTests();
+  _dispatcherClassificationTests();
+  _directToolEndToEndTests();
+  _nonToolStdinEndToEndTests();
 }
 
 void _stdinPayloadArgsTests() {
@@ -47,7 +49,47 @@ void _stdinPayloadArgsTests() {
   });
 }
 
-void _heredocEndToEndTests() {
+void _dispatcherClassificationTests() {
+  group('direct tool invocation detection', () {
+    final dispatcher = CliDispatcher();
+
+    test('built-in commands do not consume piped stdin', () {
+      for (final command in [
+        '--version',
+        '--help',
+        'help',
+        '--list-jobs',
+        'doctor',
+        'figma-plugin-bridge',
+        'run',
+        'compile',
+        'upgrade',
+        'update',
+        'mcp',
+        'list',
+        'interactive',
+        'i',
+      ]) {
+        expect(
+          dispatcher.directToolInvocationIndex([command]),
+          isNull,
+          reason: command,
+        );
+      }
+    });
+
+    test('direct tool detection skips leading verbosity flags', () {
+      expect(
+        dispatcher.directToolInvocationIndex(
+          ['--debug', '--quiet', 'file_read', '--path', 'note.txt'],
+        ),
+        2,
+      );
+    });
+  });
+}
+
+void _directToolEndToEndTests() {
   group('dmtools <tool> <<EOF (end to end)', () {
     late Directory tmp;
     setUp(() => tmp = Directory.systemTemp.createTempSync('dmtools_stdin_'));
@@ -56,20 +98,32 @@ void _heredocEndToEndTests() {
     test('a heredoc payload reaches the tool like --data does', () async {
       final file = File('${tmp.path}/note.txt')
         ..writeAsStringSync('stdin payload content');
-      final process = await Process.start(
-          Platform.resolvedExecutable,
-          [
-            'run',
-            'bin/dmtools.dart',
-            'file_read',
-          ],
-          workingDirectory: Directory.current.path);
+      final process = await _startCli(['file_read']);
       process.stdin.writeln(jsonEncode({'path': file.path}));
       await process.stdin.close();
       final output = await process.stdout.transform(utf8.decoder).join();
       final code = await process.exitCode;
       expect(code, 0, reason: output);
       expect(output, contains('stdin payload content'));
+    });
+
+    test('explicit --data takes precedence over the piped payload', () async {
+      final stdinFile = File('${tmp.path}/stdin.txt')
+        ..writeAsStringSync('stdin content');
+      final dataFile = File('${tmp.path}/data.txt')
+        ..writeAsStringSync('explicit data content');
+      final process = await _startCli([
+        'file_read',
+        '--data',
+        jsonEncode({'path': dataFile.path}),
+      ]);
+      process.stdin.writeln(jsonEncode({'path': stdinFile.path}));
+      await process.stdin.close();
+      final output = await process.stdout.transform(utf8.decoder).join();
+
+      expect(await process.exitCode, 0, reason: output);
+      expect(output, contains('explicit data content'));
+      expect(output, isNot(contains('stdin content')));
     });
 
     test(
@@ -79,16 +133,7 @@ void _heredocEndToEndTests() {
         // payload would otherwise shadow a named argument).
         final file = File('${tmp.path}/note.txt')
           ..writeAsStringSync('named args');
-        final process = await Process.start(
-            Platform.resolvedExecutable,
-            [
-              'run',
-              'bin/dmtools.dart',
-              'file_read',
-              '--path',
-              file.path,
-            ],
-            workingDirectory: Directory.current.path);
+        final process = await _startCli(['file_read', '--path', file.path]);
         await process.stdin.close();
         final output = await process.stdout.transform(utf8.decoder).join();
         expect(await process.exitCode, 0, reason: output);
@@ -97,3 +142,54 @@ void _heredocEndToEndTests() {
     );
   });
 }
+
+void _nonToolStdinEndToEndTests() {
+  group('built-in commands leave piped stdin untouched', () {
+    late Directory tmp;
+    setUp(() => tmp = Directory.systemTemp.createTempSync('dmtools_stdin_'));
+    tearDown(() => tmp.deleteSync(recursive: true));
+
+    test('run does not turn piped JSON into a jobParam', () async {
+      final script = File('${tmp.path}/params.js')
+        ..writeAsStringSync(
+          'function action(params) { return params.jobParams; }',
+        );
+      final process = await _startCli(['run', script.path]);
+      process.stdin.writeln('{"v":1}');
+      await process.stdin.close();
+      final output = await process.stdout.transform(utf8.decoder).join();
+
+      expect(await process.exitCode, 0, reason: output);
+      expect(jsonDecode(output.trim()), isEmpty);
+    });
+
+    test('upgrade ignores piped JSON instead of parsing it as a version',
+        () async {
+      final process = await _startCli(
+        ['upgrade'],
+        environment: {
+          ...Platform.environment,
+          'DMTOOLS_UPGRADE_DRY_RUN': 'true',
+        },
+      );
+      process.stdin.writeln('{"v":1}');
+      await process.stdin.close();
+      final output = await process.stdout.transform(utf8.decoder).join();
+
+      expect(await process.exitCode, 0, reason: output);
+      expect(output, contains('Dry run:'));
+      expect(output, isNot(contains('Invalid version')));
+    });
+  });
+}
+
+Future<Process> _startCli(
+  List<String> args, {
+  Map<String, String>? environment,
+}) =>
+    Process.start(
+      Platform.resolvedExecutable,
+      ['run', 'bin/dmtools.dart', ...args],
+      workingDirectory: Directory.current.path,
+      environment: environment,
+    );

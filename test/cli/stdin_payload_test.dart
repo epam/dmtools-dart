@@ -187,8 +187,9 @@ void _nonToolStdinEndToEndTests() {
 void _openPipeDoesNotBlockTest() {
   test('built-in commands return without waiting for stdin EOF', () async {
     final process = await _startCli(['--version']);
+    // `dart run` compiles first; a loaded CI shard needs far more than 5s.
     final exitCode = await process.exitCode.timeout(
-      const Duration(seconds: 5),
+      const Duration(seconds: 60),
       onTimeout: () {
         process.kill();
         return -1;

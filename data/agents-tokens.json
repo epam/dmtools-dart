@@ -214,5 +214,18 @@
       "source": "reported",
       "model": "glm-5.3-flash"
     }
+  ],
+  "pr-505": [
+    {
+      "leg": "review",
+      "at": "2026-12-01T17:20:33Z",
+      "prompt": 40014,
+      "completion": 10672,
+      "total": 50686,
+      "cacheRead": 780928,
+      "requests": 27,
+      "source": "reported",
+      "model": "glm-5.3-flash"
+    }
   ]
 }

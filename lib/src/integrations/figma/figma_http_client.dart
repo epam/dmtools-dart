@@ -1,8 +1,9 @@
 /// HTTP client for the Figma REST API.
 ///
 /// Ports the transport layer used by the Java DMTools Figma integration:
-/// Bearer-token auth assembled from `FIGMA_TOKEN`, the base URL from
-/// `FIGMA_BASE_PATH` (default `https://api.figma.com/v1`).
+/// token auth assembled from `FIGMA_TOKEN` (`X-Figma-Token`, or `Bearer` in
+/// OAuth2 mode), the base URL from `FIGMA_BASE_PATH` (default
+/// `https://api.figma.com/v1`).
 library;
 
 import 'package:dio/dio.dart';
@@ -15,17 +16,21 @@ import '../bearer_http_client.dart';
 /// Default Figma REST API base path.
 const String figmaDefaultBasePath = 'https://api.figma.com/v1';
 
-/// Prefix of Figma personal access tokens.
-const String _figmaPersonalTokenPrefix = 'figd_';
+/// Whether OAuth2 credentials are configured — Java `isOAuth2Mode()`:
+/// client id, client secret and refresh token all present.
+bool figmaOAuth2Mode(PropertyReader reader) =>
+    _isSet(reader.getFigmaClientId()) &&
+    _isSet(reader.getFigmaClientSecret()) &&
+    _isSet(reader.getFigmaOAuth2RefreshToken());
 
-/// Auth headers for the Figma REST API.
-///
-/// Personal access tokens (`figd_…`) are rejected on `Authorization` (HTTP
-/// 401) and must be sent as `X-Figma-Token`; OAuth2 tokens use `Bearer`.
-Map<String, String> figmaAuthHeaders(String token) =>
-    token.startsWith(_figmaPersonalTokenPrefix)
-        ? {'X-Figma-Token': token}
-        : {'Authorization': 'Bearer $token'};
+bool _isSet(String? value) => value != null && value.trim().isNotEmpty;
+
+/// Auth headers for the Figma REST API, routed by credential mode like Java
+/// `FigmaClient.sign()`: `Authorization: Bearer` in OAuth2 mode, otherwise
+/// `X-Figma-Token` (personal access tokens are rejected on `Authorization`
+/// with HTTP 401).
+Map<String, String> figmaAuthHeaders(String token, {required bool oauth2}) =>
+    oauth2 ? {'Authorization': 'Bearer $token'} : {'X-Figma-Token': token};
 
 /// Low-level Figma HTTP transport used by [FigmaClient].
 ///
@@ -50,20 +55,22 @@ class FigmaHttpClient extends BearerHttpClient {
       dio: dio ?? BaseHttpClient.createDefaultDio(),
       basePath: basePath,
       token: token,
+      oauth2: figmaOAuth2Mode(reader),
     );
   }
 
   const FigmaHttpClient._({
     required super.dio,
     required super.basePath,
-    required String token,
-  })  : _figmaToken = token,
-        super(token: token);
+    required super.token,
+    required bool oauth2,
+  }) : _oauth2 = oauth2;
 
-  final String _figmaToken;
+  final bool _oauth2;
 
   @override
-  Map<String, String> get authHeaders => figmaAuthHeaders(_figmaToken);
+  Map<String, String> get authHeaders =>
+      figmaAuthHeaders(token, oauth2: _oauth2);
 
   /// GETs an absolute URL (image CDNs, SVG exports) with no auth headers
   /// and no base-path prefix — Java `downloadImage`'s direct OkHttp call.

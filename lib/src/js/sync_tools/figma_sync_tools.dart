@@ -91,7 +91,7 @@ class FigmaSyncTools {
     return (
       baseUrl: basePath,
       headers: {
-        'Authorization': 'Bearer $token',
+        ...figmaAuthHeaders(token, oauth2: figmaOAuth2Mode(_reader)),
         'Content-Type': syncJsonContentType,
       },
     );

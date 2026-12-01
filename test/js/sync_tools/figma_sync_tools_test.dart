@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dmtools/src/config/property_reader.dart';
+import 'package:dmtools/src/js/sync_http_client.dart';
 import 'package:dmtools/src/js/sync_tools/figma_sync_tools.dart';
 import 'package:test/test.dart';
 
@@ -369,6 +370,16 @@ void _testMeEchoTools() {
     });
 
     tearDown(() => PropertyReader.clearOverrides());
+
+    test('REST calls send the token as X-Figma-Token, not Bearer', () {
+      tools.dispatch('figma_me', {});
+      final log = jsonDecode(
+        SyncHttpClient.get('http://127.0.0.1:${server.port}/__full_log').body,
+      ) as List<dynamic>;
+      final headers = (log.last as Map<String, dynamic>)['headers'] as Map;
+      expect(headers['X-Figma-Token'], 'figma-token');
+      expect(headers.containsKey('Authorization'), isFalse);
+    });
 
     test('figma_get_styles returns the empty token envelope', () {
       final result = jsonDecode(

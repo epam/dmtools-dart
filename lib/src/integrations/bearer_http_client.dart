@@ -23,6 +23,9 @@ abstract class BearerHttpClient extends BaseHttpClient {
     required String token,
   }) : _token = token;
 
+  /// The configured token, for subclasses that override [authHeaders].
+  String get token => _token;
+
   @override
   Map<String, String> get authHeaders => {
         'Authorization': 'Bearer $_token',

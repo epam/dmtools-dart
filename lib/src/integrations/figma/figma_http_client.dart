@@ -1,8 +1,9 @@
 /// HTTP client for the Figma REST API.
 ///
 /// Ports the transport layer used by the Java DMTools Figma integration:
-/// Bearer-token auth assembled from `FIGMA_TOKEN`, the base URL from
-/// `FIGMA_BASE_PATH` (default `https://api.figma.com/v1`).
+/// token auth assembled from `FIGMA_TOKEN` (`X-Figma-Token`, or `Bearer` in
+/// OAuth2 mode), the base URL from `FIGMA_BASE_PATH` (default
+/// `https://api.figma.com/v1`).
 library;
 
 import 'package:dio/dio.dart';
@@ -14,6 +15,22 @@ import '../bearer_http_client.dart';
 
 /// Default Figma REST API base path.
 const String figmaDefaultBasePath = 'https://api.figma.com/v1';
+
+/// Whether OAuth2 credentials are configured — Java `isOAuth2Mode()`:
+/// client id, client secret and refresh token all present.
+bool figmaOAuth2Mode(PropertyReader reader) =>
+    _isSet(reader.getFigmaClientId()) &&
+    _isSet(reader.getFigmaClientSecret()) &&
+    _isSet(reader.getFigmaOAuth2RefreshToken());
+
+bool _isSet(String? value) => value != null && value.trim().isNotEmpty;
+
+/// Auth headers for the Figma REST API, routed by credential mode like Java
+/// `FigmaClient.sign()`: `Authorization: Bearer` in OAuth2 mode, otherwise
+/// `X-Figma-Token` (personal access tokens are rejected on `Authorization`
+/// with HTTP 401).
+Map<String, String> figmaAuthHeaders(String token, {required bool oauth2}) =>
+    oauth2 ? {'Authorization': 'Bearer $token'} : {'X-Figma-Token': token};
 
 /// Low-level Figma HTTP transport used by [FigmaClient].
 ///
@@ -38,6 +55,7 @@ class FigmaHttpClient extends BearerHttpClient {
       dio: dio ?? BaseHttpClient.createDefaultDio(),
       basePath: basePath,
       token: token,
+      oauth2: figmaOAuth2Mode(reader),
     );
   }
 
@@ -45,7 +63,14 @@ class FigmaHttpClient extends BearerHttpClient {
     required super.dio,
     required super.basePath,
     required super.token,
-  });
+    required bool oauth2,
+  }) : _oauth2 = oauth2;
+
+  final bool _oauth2;
+
+  @override
+  Map<String, String> get authHeaders =>
+      figmaAuthHeaders(token, oauth2: _oauth2);
 
   /// GETs an absolute URL (image CDNs, SVG exports) with no auth headers
   /// and no base-path prefix — Java `downloadImage`'s direct OkHttp call.

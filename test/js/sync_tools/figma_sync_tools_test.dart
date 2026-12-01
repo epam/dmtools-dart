@@ -118,6 +118,14 @@ void _registerBridgeUrlConfigTest() {
       final result = tools.dispatch('figma_plugin_status', {});
       expect(result, isNot(contains('error')));
       expect(result, contains('/v1/status'));
+      // A non-JSON bridge reply passes through the export persistence as is.
+      final executed = tools.dispatch('figma_execute_actions', {
+        'expectedFileName': 'Design',
+        'actions': [
+          {'type': 'export_node'},
+        ],
+      });
+      expect(executed, contains('/v1/execute'));
     } finally {
       server.stop();
     }
@@ -135,6 +143,37 @@ void _registerEditConfigTests(FigmaSyncTools Function() tools) {
     );
     expect(
       jsonDecode(tools().dispatch('figma_plugin_status', {}))['error'],
+      contains('FIGMA_PLUGIN_BRIDGE_TOKEN'),
+    );
+  });
+
+  test('execute_actions rejects a blank file name and non-object actions', () {
+    expect(
+      jsonDecode(tools().dispatch('figma_execute_actions', {
+        'expectedFileName': ' ',
+        'actions': [
+          {'type': 'get_selection'},
+        ],
+      })),
+      {'error': 'expectedFileName is required'},
+    );
+    expect(
+      jsonDecode(tools().dispatch('figma_execute_actions', {
+        'expectedFileName': 'Design',
+        'actions': ['get_selection'],
+      }))['error'],
+      contains('actions must contain'),
+    );
+  });
+
+  test('execute_actions without a bridge token reports the missing token', () {
+    expect(
+      jsonDecode(tools().dispatch('figma_execute_actions', {
+        'expectedFileName': 'Design',
+        'actions': [
+          {'type': 'export_node'},
+        ],
+      }))['error'],
       contains('FIGMA_PLUGIN_BRIDGE_TOKEN'),
     );
   });

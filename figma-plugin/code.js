@@ -29,8 +29,10 @@ function normalizePaints(value) {
 
 async function loadTextFonts(figmaApi, node, properties) {
   if (node.type !== 'TEXT') return;
-  const needsFont = ['characters', 'fontName', 'fontSize', 'lineHeight', 'letterSpacing']
-    .some((key) => Object.hasOwn(properties, key));
+  const needsFont = [
+    'characters', 'fontName', 'fontSize', 'lineHeight', 'letterSpacing',
+    'textAlignHorizontal', 'textAlignVertical', 'textAutoResize',
+  ].some((key) => Object.hasOwn(properties, key));
   if (!needsFont) return;
   const fonts = node.getRangeAllFontNames(0, node.characters.length);
   if (fonts.length === 0 && node.fontName !== figmaApi.mixed) {

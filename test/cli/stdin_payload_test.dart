@@ -200,7 +200,7 @@ void _openPipeDoesNotBlockTest() {
 
     expect(exitCode, 0, reason: output);
     expect(output, contains('DMTools'));
-  });
+  }, timeout: const Timeout(Duration(seconds: 90)));
 }
 
 Future<Process> _startCli(

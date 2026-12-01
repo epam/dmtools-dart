@@ -15,6 +15,18 @@ import '../bearer_http_client.dart';
 /// Default Figma REST API base path.
 const String figmaDefaultBasePath = 'https://api.figma.com/v1';
 
+/// Prefix of Figma personal access tokens.
+const String _figmaPersonalTokenPrefix = 'figd_';
+
+/// Auth headers for the Figma REST API.
+///
+/// Personal access tokens (`figd_…`) are rejected on `Authorization` (HTTP
+/// 401) and must be sent as `X-Figma-Token`; OAuth2 tokens use `Bearer`.
+Map<String, String> figmaAuthHeaders(String token) =>
+    token.startsWith(_figmaPersonalTokenPrefix)
+        ? {'X-Figma-Token': token}
+        : {'Authorization': 'Bearer $token'};
+
 /// Low-level Figma HTTP transport used by [FigmaClient].
 ///
 /// Token storage, auth headers, and URL building come from
@@ -44,8 +56,14 @@ class FigmaHttpClient extends BearerHttpClient {
   const FigmaHttpClient._({
     required super.dio,
     required super.basePath,
-    required super.token,
-  });
+    required String token,
+  })  : _figmaToken = token,
+        super(token: token);
+
+  final String _figmaToken;
+
+  @override
+  Map<String, String> get authHeaders => figmaAuthHeaders(_figmaToken);
 
   /// GETs an absolute URL (image CDNs, SVG exports) with no auth headers
   /// and no base-path prefix — Java `downloadImage`'s direct OkHttp call.

@@ -43,6 +43,17 @@ void httpClientTests() {
       expect(f.http.headers['Content-Type'], 'application/json');
     });
 
+    test('sends personal access tokens as X-Figma-Token, not Bearer', () {
+      PropertyReader.setOverrides({
+        'FIGMA_TOKEN': 'figd_personal-token',
+        'FIGMA_BASE_PATH': _basePath,
+      });
+      final http = FigmaHttpClient(PropertyReader());
+      expect(http.headers['X-Figma-Token'], 'figd_personal-token');
+      expect(http.headers.containsKey('Authorization'), isFalse);
+      http.close();
+    });
+
     test('get returns the response body', () async {
       final f = mockFigmaHttp((o) => routeByPath({'/me': 'GET-ME'}, o));
       expect(await f.http.get('me'), 'GET-ME');

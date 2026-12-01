@@ -37,10 +37,25 @@ void httpClientTests() {
       );
     });
 
-    test('assembles Authorization and content headers', () {
+    test('sends FIGMA_TOKEN as X-Figma-Token outside OAuth2 mode', () {
       final f = mockFigmaHttp((o) => '{}');
-      expect(f.http.headers['Authorization'], 'Bearer figma-token-abc');
+      expect(f.http.headers['X-Figma-Token'], 'figma-token-abc');
+      expect(f.http.headers.containsKey('Authorization'), isFalse);
       expect(f.http.headers['Content-Type'], 'application/json');
+    });
+
+    test('sends Bearer when OAuth2 client credentials are configured', () {
+      PropertyReader.setOverrides({
+        'FIGMA_TOKEN': 'any-token',
+        'FIGMA_BASE_PATH': _basePath,
+        'FIGMA_CLIENT_ID': 'id',
+        'FIGMA_CLIENT_SECRET': 'secret',
+        'FIGMA_OAUTH_REFRESH_TOKEN': 'refresh',
+      });
+      final http = FigmaHttpClient(PropertyReader());
+      expect(http.headers['Authorization'], 'Bearer any-token');
+      expect(http.headers.containsKey('X-Figma-Token'), isFalse);
+      http.close();
     });
 
     test('get returns the response body', () async {

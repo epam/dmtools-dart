@@ -81,7 +81,8 @@ has a `type`.
   default PNG at 1x) renders a node through the plugin, so no Figma REST token
   is needed. `figma_execute_actions` saves the image to a file under the system
   temp directory (`dmtools_figma_cache`) and returns its `path` plus `bytes`
-  instead of base64. Images above ~1.1 MB are rejected; lower the `scale`.
+  instead of base64. Images above ~1.1 MB, or batches whose images together
+  exceed that, are rejected; lower the `scale` or export fewer nodes per batch.
 
 Example action batch:
 

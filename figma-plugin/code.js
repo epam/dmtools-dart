@@ -174,7 +174,8 @@ async function nodeAction(figmaApi, action) {
 }
 
 const exportFormats = new Set(['PNG', 'JPG']);
-// The bridge accepts plugin results up to 2 MiB; keep the base64 payload below that.
+// The bridge accepts plugin results up to 2 MiB; keep the base64 payload of a
+// whole batch (not just one image) below that.
 const maxExportBase64Length = 1500000;
 
 async function exportNode(figmaApi, node, action) {
@@ -370,9 +371,15 @@ async function executeActions(figmaApi, command) {
     };
   }
   const results = [];
+  let exportedBase64Length = 0;
   for (let index = 0; index < command.actions.length; index += 1) {
     try {
-      results.push(await runAction(figmaApi, command.actions[index]));
+      const result = await runAction(figmaApi, command.actions[index]);
+      exportedBase64Length += typeof result?.base64 === 'string' ? result.base64.length : 0;
+      if (exportedBase64Length > maxExportBase64Length) {
+        throw new Error('Exported images of one batch are too large; export fewer nodes per batch or lower the scale');
+      }
+      results.push(result);
     } catch (error) {
       return {
         success: false,

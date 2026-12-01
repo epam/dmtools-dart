@@ -40,7 +40,8 @@ Map<String, dynamic>? _decodeResponse(String response) {
   }
 }
 
-/// Writes one exported image and rewrites [entry]; false when it has none.
+/// Writes one exported image and rewrites [entry]; false when it has none or
+/// the file cannot be written (the entry then keeps its `base64`).
 bool _writeExport(Map<String, dynamic> entry, String? dir) {
   final base64Data = entry['base64'];
   final format = entry['format'];
@@ -51,6 +52,24 @@ bool _writeExport(Map<String, dynamic> entry, String? dir) {
   } on FormatException {
     return false;
   }
+  final String path;
+  try {
+    path = _writeFile(entry, format, bytes, dir);
+  } on FileSystemException {
+    return false;
+  }
+  entry
+    ..remove('base64')
+    ..['path'] = path;
+  return true;
+}
+
+String _writeFile(
+  Map<String, dynamic> entry,
+  String format,
+  List<int> bytes,
+  String? dir,
+) {
   final target = Directory(dir ?? figmaExportCacheDir)
     ..createSync(recursive: true);
   final nodeId = '${entry['id']}'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '-');
@@ -58,8 +77,5 @@ bool _writeExport(Map<String, dynamic> entry, String? dir) {
   final stamp = DateTime.now().microsecondsSinceEpoch;
   final file = File('${target.path}/figma-export-$nodeId-$stamp.$extension');
   file.writeAsBytesSync(bytes);
-  entry
-    ..remove('base64')
-    ..['path'] = file.path;
-  return true;
+  return file.path;
 }

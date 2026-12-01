@@ -515,5 +515,19 @@ void _registerPersistExportedImagesTests() {
       }
       expect(dir.listSync(), isEmpty);
     });
+
+    test('returns the response unchanged when the file cannot be written', () {
+      final blocker = File('${dir.path}/blocker')..writeAsStringSync('x');
+      final response = jsonEncode({
+        'result': [
+          {
+            'id': '1:1',
+            'format': 'PNG',
+            'base64': base64Encode([1])
+          },
+        ],
+      });
+      expect(persistExportedImages(response, dir: blocker.path), response);
+    });
   });
 }

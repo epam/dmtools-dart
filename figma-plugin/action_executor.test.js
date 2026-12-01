@@ -192,3 +192,20 @@ test('export_node rejects unsupported formats, scales and oversized images', asy
   assert.match((await run({scale: 5})).error, /scale must be a number/);
   assert.match((await run({})).error, /too large/);
 });
+
+test('export_node rejects a batch whose images together exceed the bridge limit', async () => {
+  const figma = fakeFigma();
+  figma.base64Encode = (data) => 'A'.repeat(data.length);
+  figma.node.exportAsync = async () => new Uint8Array(1000000);
+  const result = await executeActions(figma, {
+    expectedFileName: 'Design',
+    actions: [
+      {type: 'export_node', nodeId: '1:2'},
+      {type: 'export_node', nodeId: '1:2'},
+    ],
+  });
+  assert.equal(result.success, false);
+  assert.equal(result.failedIndex, 1);
+  assert.match(result.error, /of one batch are too large/);
+  assert.equal(result.results.length, 1);
+});

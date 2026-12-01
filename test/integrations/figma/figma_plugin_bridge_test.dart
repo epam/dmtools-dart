@@ -25,6 +25,7 @@ void main() {
     _registerStatusTests();
     _registerDisconnectedTest();
     _registerAsyncClientTest();
+    _registerExportImageTests();
     _registerClientStatusTest();
     _registerClientHttpErrorTest();
     _registerClientValidationTest();
@@ -32,6 +33,7 @@ void main() {
     _registerHostTests();
     _registerUrlConfigTests();
   });
+  _registerPersistExportedImagesTests();
 }
 
 void _registerHostTests() {
@@ -433,4 +435,85 @@ class _Response {
 
   final int statusCode;
   final String body;
+}
+
+void _registerExportImageTests() {
+  test('async client saves exported images to files instead of base64',
+      () async {
+    await _markPluginConnected(_client, _bridge.uri, _token);
+    final dir = Directory.systemTemp.createTempSync('figma-export-test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final bridgeClient = FigmaPluginBridgeClient(
+      token: _token,
+      baseUrl: _bridge.uri.toString(),
+    );
+    final execution = bridgeClient.executeActions(
+      expectedFileName: 'Design',
+      actions: [
+        {'type': 'export_node', 'nodeId': '1:2'},
+      ],
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final command = await _request(
+      _client,
+      _bridge.uri,
+      'GET',
+      '/v1/next',
+      token: _token,
+    );
+    final payload = jsonDecode(command.body) as Map<String, dynamic>;
+    await _complete(payload['requestId'], 'results', [
+      {
+        'id': '1:2',
+        'format': 'PNG',
+        'bytes': 3,
+        'base64': base64Encode([1, 2, 3]),
+      },
+    ]);
+    final result = jsonDecode(await execution) as Map<String, dynamic>;
+    final entry = (result['result'] as List).single as Map<String, dynamic>;
+    expect(entry.containsKey('base64'), isFalse);
+    final path = entry['path'] as String;
+    expect(path, endsWith('.png'));
+    expect(File(path).readAsBytesSync(), [1, 2, 3]);
+    File(path).deleteSync();
+  });
+}
+
+void _registerPersistExportedImagesTests() {
+  group('persistExportedImages', () {
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('figma-export-test'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('writes jpg files and keeps other results untouched', () {
+      final response = jsonEncode({
+        'success': true,
+        'result': [
+          {'id': '9:1', 'name': 'Frame'},
+          {
+            'id': '9:2',
+            'format': 'JPG',
+            'base64': base64Encode([7, 8])
+          },
+        ],
+      });
+      final out = jsonDecode(persistExportedImages(response, dir: dir.path))
+          as Map<String, dynamic>;
+      final results = out['result'] as List;
+      expect(results.first, {'id': '9:1', 'name': 'Frame'});
+      final path = (results.last as Map)['path'] as String;
+      expect(path, contains('figma-export-9-2-'));
+      expect(path, endsWith('.jpg'));
+      expect(File(path).readAsBytesSync(), [7, 8]);
+    });
+
+    test('returns non-JSON, error and undecodable responses unchanged', () {
+      const bad = '{"result":[{"id":"1:1","format":"PNG","base64":"!!"}]}';
+      for (final response in ['not json', '{"error":"x"}', '[]', bad]) {
+        expect(persistExportedImages(response, dir: dir.path), response);
+      }
+      expect(dir.listSync(), isEmpty);
+    });
+  });
 }

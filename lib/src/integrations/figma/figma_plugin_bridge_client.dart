@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'figma_export_files.dart';
 import 'figma_plugin_bridge.dart';
 
 /// Default bridge base URL: loopback on the default port.
@@ -58,7 +59,7 @@ class FigmaPluginBridgeClient {
         'expectedFileName': expectedFileName,
         'actions': actions,
       }),
-    );
+    ).then(persistExportedImages);
   }
 
   /// Returns the active page selection.

@@ -10,8 +10,10 @@ List<ToolDefinition> figmaPluginEditingTools() => [
             'to be connected and expectedFileName to exactly match the open '
             'file. Actions support node creation/update/deletion/movement, '
             'grouping, components, pages, sections, text, images/SVG, '
-            'variables, and Auto Layout. A failed action stops the batch; '
-            'previous actions are not rolled back.',
+            'variables, and Auto Layout. export_node renders a node to a '
+            'PNG/JPG file (result carries its path) for visual checks. A '
+            'failed action stops the batch; previous actions are not rolled '
+            'back.',
         integration: 'figma',
         category: 'editing',
         params: [

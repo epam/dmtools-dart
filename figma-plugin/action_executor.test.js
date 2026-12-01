@@ -158,3 +158,37 @@ test('stops a batch on invalid properties and reports partial results', async ()
   assert.equal(result.results.length, 1);
   assert.equal(figma.node.removed, undefined);
 });
+
+test('exports a node as a base64 image', async () => {
+  const figma = fakeFigma();
+  const bytes = Uint8Array.from([1, 2, 3]);
+  const calls = [];
+  figma.base64Encode = (data) => Buffer.from(data).toString('base64');
+  figma.node.exportAsync = async (settings) => {
+    calls.push(settings);
+    return bytes;
+  };
+  const result = await executeActions(figma, {
+    expectedFileName: 'Design',
+    actions: [{type: 'export_node', nodeId: '1:2', format: 'jpg', scale: 2}],
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(calls, [{format: 'JPG', constraint: {type: 'SCALE', value: 2}}]);
+  assert.deepEqual(result.results[0], {
+    id: '1:2', name: '1:2', type: 'RECTANGLE', x: 0, y: 0, width: 10, height: 10,
+    format: 'JPG', scale: 2, bytes: 3, base64: 'AQID',
+  });
+});
+
+test('export_node rejects unsupported formats, scales and oversized images', async () => {
+  const figma = fakeFigma();
+  figma.base64Encode = (data) => 'A'.repeat(data.length);
+  figma.node.exportAsync = async () => new Uint8Array(1500001);
+  const run = (action) => executeActions(figma, {
+    expectedFileName: 'Design',
+    actions: [{type: 'export_node', nodeId: '1:2', ...action}],
+  });
+  assert.match((await run({format: 'SVG'})).error, /format must be PNG or JPG/);
+  assert.match((await run({scale: 5})).error, /scale must be a number/);
+  assert.match((await run({})).error, /too large/);
+});

@@ -15,6 +15,7 @@ import 'dart:io';
 import '../../config/property_reader.dart';
 import '../../config/property_reader_getters.dart';
 import '../../integrations/figma/figma_document.dart';
+import '../../integrations/figma/figma_export_files.dart';
 import '../../integrations/figma/figma_http_client.dart';
 import '../../integrations/figma/figma_oauth.dart';
 import '../../integrations/figma/figma_plugin_bridge_client.dart';
@@ -436,13 +437,15 @@ class FigmaSyncTools {
         actions.any((action) => action is! Map)) {
       return syncErr('actions must contain 1–100 action objects');
     }
-    return _pluginRequest(
-      'POST',
-      '/v1/execute',
-      body: jsonEncode({
-        'expectedFileName': fileName,
-        'actions': actions,
-      }),
+    return persistExportedImages(
+      _pluginRequest(
+        'POST',
+        '/v1/execute',
+        body: jsonEncode({
+          'expectedFileName': fileName,
+          'actions': actions,
+        }),
+      ),
     );
   }
 

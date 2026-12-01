@@ -166,9 +166,33 @@ async function nodeAction(figmaApi, action) {
       if (node.type !== 'PAGE') throw new Error('rename_page requires a page node');
       node.name = action.name;
       return inspectNode(node);
+    case 'export_node':
+      return exportNode(figmaApi, node, action);
     default:
       throw new Error(`Unsupported node action: ${action.type}`);
   }
+}
+
+const exportFormats = new Set(['PNG', 'JPG']);
+// The bridge accepts plugin results up to 2 MiB; keep the base64 payload below that.
+const maxExportBase64Length = 1500000;
+
+async function exportNode(figmaApi, node, action) {
+  if (typeof node.exportAsync !== 'function') {
+    throw new Error(`Node cannot be exported: ${action.nodeId}`);
+  }
+  const format = String(action.format ?? 'PNG').toUpperCase();
+  if (!exportFormats.has(format)) throw new Error('format must be PNG or JPG');
+  const scale = action.scale ?? 1;
+  if (typeof scale !== 'number' || !(scale >= 0.01 && scale <= 4)) {
+    throw new Error('scale must be a number between 0.01 and 4');
+  }
+  const bytes = await node.exportAsync({format, constraint: {type: 'SCALE', value: scale}});
+  const base64 = figmaApi.base64Encode(bytes);
+  if (base64.length > maxExportBase64Length) {
+    throw new Error(`Exported image is too large (${bytes.length} bytes); lower the scale`);
+  }
+  return {...inspectNode(node), format, scale, bytes: bytes.length, base64};
 }
 
 async function createInstance(figmaApi, component, action) {

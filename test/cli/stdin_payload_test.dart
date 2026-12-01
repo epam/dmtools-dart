@@ -56,11 +56,14 @@ void _heredocEndToEndTests() {
     test('a heredoc payload reaches the tool like --data does', () async {
       final file = File('${tmp.path}/note.txt')
         ..writeAsStringSync('stdin payload content');
-      final process = await Process.start(Platform.resolvedExecutable, [
-        'run',
-        'bin/dmtools.dart',
-        'file_read',
-      ], workingDirectory: Directory.current.path);
+      final process = await Process.start(
+          Platform.resolvedExecutable,
+          [
+            'run',
+            'bin/dmtools.dart',
+            'file_read',
+          ],
+          workingDirectory: Directory.current.path);
       process.stdin.writeln(jsonEncode({'path': file.path}));
       await process.stdin.close();
       final output = await process.stdout.transform(utf8.decoder).join();
@@ -76,13 +79,16 @@ void _heredocEndToEndTests() {
         // payload would otherwise shadow a named argument).
         final file = File('${tmp.path}/note.txt')
           ..writeAsStringSync('named args');
-        final process = await Process.start(Platform.resolvedExecutable, [
-          'run',
-          'bin/dmtools.dart',
-          'file_read',
-          '--path',
-          file.path,
-        ], workingDirectory: Directory.current.path);
+        final process = await Process.start(
+            Platform.resolvedExecutable,
+            [
+              'run',
+              'bin/dmtools.dart',
+              'file_read',
+              '--path',
+              file.path,
+            ],
+            workingDirectory: Directory.current.path);
         await process.stdin.close();
         final output = await process.stdout.transform(utf8.decoder).join();
         expect(await process.exitCode, 0, reason: output);

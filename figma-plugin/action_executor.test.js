@@ -115,6 +115,30 @@ test('loads the text node font when updating an empty text node', async () => {
   assert.deepEqual(loadedFonts, [fontName]);
 });
 
+test('loads the font before changing text alignment', async () => {
+  const figma = fakeFigma();
+  const fontName = {family: 'Inter', style: 'Bold'};
+  const textNode = makeNode('1:4', 'TEXT');
+  textNode.characters = 'Label';
+  textNode.fontName = fontName;
+  textNode.getRangeAllFontNames = () => [fontName];
+  const loadedFonts = [];
+  figma.getNodeByIdAsync = async (id) => id === textNode.id ? textNode : null;
+  figma.loadFontAsync = async (font) => loadedFonts.push(font);
+
+  const result = await executeActions(figma, {
+    expectedFileName: 'Design',
+    actions: [{
+      type: 'update_node',
+      nodeId: textNode.id,
+      properties: {textAlignVertical: 'CENTER', height: 56},
+    }],
+  });
+  assert.equal(result.success, true);
+  assert.deepEqual(loadedFonts, [fontName]);
+  assert.equal(textNode.textAlignVertical, 'CENTER');
+});
+
 test('stops a batch on invalid properties and reports partial results', async () => {
   const figma = fakeFigma();
   const result = await executeActions(figma, {

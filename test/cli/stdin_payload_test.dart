@@ -12,6 +12,7 @@ void main() {
   _dispatcherClassificationTests();
   _directToolEndToEndTests();
   _nonToolStdinEndToEndTests();
+  _openPipeDoesNotBlockTest();
 }
 
 void _stdinPayloadArgsTests() {
@@ -180,6 +181,24 @@ void _nonToolStdinEndToEndTests() {
       expect(output, contains('Dry run:'));
       expect(output, isNot(contains('Invalid version')));
     });
+  });
+}
+
+void _openPipeDoesNotBlockTest() {
+  test('built-in commands return without waiting for stdin EOF', () async {
+    final process = await _startCli(['--version']);
+    final exitCode = await process.exitCode.timeout(
+      const Duration(seconds: 5),
+      onTimeout: () {
+        process.kill();
+        return -1;
+      },
+    );
+    await process.stdin.close();
+    final output = await process.stdout.transform(utf8.decoder).join();
+
+    expect(exitCode, 0, reason: output);
+    expect(output, contains('DMTools'));
   });
 }
 

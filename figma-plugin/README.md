@@ -45,6 +45,12 @@ from DMTools through an authenticated loopback HTTP bridge.
    the open file name exactly. File names are not unique identifiers, so
    confirm the correct document is open before applying edits.
 
+Click **Disconnect** to stop receiving new edits without closing the panel.
+Edits already sent to Figma can still finish. If the bridge stops responding,
+the panel shows a disconnect message and offers **Connect** again. The CLI's
+`figma_plugin_status` can still show the plugin as connected for up to 10 seconds
+after its last poll.
+
 The bridge binds to `127.0.0.1:39518` unless `--host` / `FIGMA_PLUGIN_BRIDGE_BIND`
 says otherwise; requests require the bearer token. The plugin manifest permits
 only the listed endpoints (`http://localhost:39518` by default) for development.

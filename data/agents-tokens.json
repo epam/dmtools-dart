@@ -249,5 +249,18 @@
       "source": "reported",
       "model": "glm-5.3-flash"
     }
+  ],
+  "pr-507": [
+    {
+      "leg": "review",
+      "at": "2026-12-07T14:45:45Z",
+      "prompt": 60119,
+      "completion": 6190,
+      "total": 66309,
+      "cacheRead": 236076,
+      "requests": 8,
+      "source": "reported",
+      "model": "claude-haiku-5.5"
+    }
   ]
 }

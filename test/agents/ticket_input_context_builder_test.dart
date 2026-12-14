@@ -198,6 +198,34 @@ void commentsTests() {
         tmp.deleteSync(recursive: true);
       }
     });
+
+    test('writes comments.md for raw ADO comment shape (createdBy/createdDate/text)',
+        () {
+      final tmp = _createTempDir();
+      try {
+        final builder = TicketInputContextBuilder(tmp.path);
+        builder.build('1234', ticketData: {
+          'id': 1234,
+          'fields': {
+            'System.Title': 'ADO PBI',
+            'comments': [
+              {
+                'id': 101,
+                'text': 'Please fix AC #2',
+                'createdDate': '2026-04-01T10:15:30Z',
+                'createdBy': {'displayName': 'Jane Doe'},
+              },
+            ],
+          },
+        });
+        final md =
+            File('${tmp.path}/input/1234/comments.md').readAsStringSync();
+        expect(md, contains('**Jane Doe** (2026-04-01T10:15:30Z):'));
+        expect(md, contains('Please fix AC #2'));
+      } finally {
+        tmp.deleteSync(recursive: true);
+      }
+    });
   });
 }
 

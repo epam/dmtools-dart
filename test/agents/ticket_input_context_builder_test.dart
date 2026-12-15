@@ -12,6 +12,7 @@ void main() {
   fullTicketTests();
   subtaskTests();
   commentsTests();
+  adoCommentsTests();
   missingFieldsTests();
   subtaskEdgeCaseTests();
   contextPathTests();
@@ -194,6 +195,39 @@ void commentsTests() {
           File('${tmp.path}/input/PROJ-1/comments.md').existsSync(),
           isFalse,
         );
+      } finally {
+        tmp.deleteSync(recursive: true);
+      }
+    });
+  });
+}
+
+void adoCommentsTests() {
+  group('TicketInputContextBuilder — ADO comments', () {
+    test(
+        'writes comments.md for raw ADO comment shape (createdBy/createdDate/text)',
+        () {
+      final tmp = _createTempDir();
+      try {
+        final builder = TicketInputContextBuilder(tmp.path);
+        builder.build('1234', ticketData: {
+          'id': 1234,
+          'fields': {
+            'System.Title': 'ADO PBI',
+            'comments': [
+              {
+                'id': 101,
+                'text': 'Please fix AC #2',
+                'createdDate': '2026-04-01T10:15:30Z',
+                'createdBy': {'displayName': 'Jane Doe'},
+              },
+            ],
+          },
+        });
+        final md =
+            File('${tmp.path}/input/1234/comments.md').readAsStringSync();
+        expect(md, contains('**Jane Doe** (2026-04-01T10:15:30Z):'));
+        expect(md, contains('Please fix AC #2'));
       } finally {
         tmp.deleteSync(recursive: true);
       }

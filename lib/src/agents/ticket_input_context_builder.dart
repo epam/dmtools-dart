@@ -257,9 +257,16 @@ class TicketInputContextBuilder {
 
   /// Formats a single comment as markdown with author/date prefix.
   String _formatComment(Map<String, dynamic> comment) {
-    final author = _nestedName(comment, 'author');
-    final created = _stringValue(comment['created']);
-    final body = _stringValue(comment['body']) ?? '';
+    final authorMap = _mapValue(comment['author']);
+    final createdByMap = _mapValue(comment['createdBy']);
+    final author = _stringValue(authorMap['name']) ??
+        _stringValue(authorMap['displayName']) ??
+        _stringValue(createdByMap['displayName']) ??
+        _stringValue(createdByMap['name']);
+    final created = _stringValue(comment['created']) ??
+        _stringValue(comment['createdDate']);
+    final body =
+        _stringValue(comment['body']) ?? _stringValue(comment['text']) ?? '';
     final header = <String>[];
     if (author != null) header.add('**$author**');
     if (created != null) header.add('($created)');

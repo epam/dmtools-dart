@@ -265,9 +265,8 @@ class TicketInputContextBuilder {
         _stringValue(createdByMap['name']);
     final created = _stringValue(comment['created']) ??
         _stringValue(comment['createdDate']);
-    final body = _stringValue(comment['body']) ??
-        _stringValue(comment['text']) ??
-        '';
+    final body =
+        _stringValue(comment['body']) ?? _stringValue(comment['text']) ?? '';
     final header = <String>[];
     if (author != null) header.add('**$author**');
     if (created != null) header.add('($created)');

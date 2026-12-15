@@ -199,7 +199,8 @@ void commentsTests() {
       }
     });
 
-    test('writes comments.md for raw ADO comment shape (createdBy/createdDate/text)',
+    test(
+        'writes comments.md for raw ADO comment shape (createdBy/createdDate/text)',
         () {
       final tmp = _createTempDir();
       try {

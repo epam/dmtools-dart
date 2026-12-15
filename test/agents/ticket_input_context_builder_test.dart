@@ -12,6 +12,7 @@ void main() {
   fullTicketTests();
   subtaskTests();
   commentsTests();
+  adoCommentsTests();
   missingFieldsTests();
   subtaskEdgeCaseTests();
   contextPathTests();
@@ -198,7 +199,11 @@ void commentsTests() {
         tmp.deleteSync(recursive: true);
       }
     });
+  });
+}
 
+void adoCommentsTests() {
+  group('TicketInputContextBuilder — ADO comments', () {
     test(
         'writes comments.md for raw ADO comment shape (createdBy/createdDate/text)',
         () {

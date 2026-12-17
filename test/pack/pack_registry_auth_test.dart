@@ -29,7 +29,8 @@ void main() {
   group('PackRegistryHttp & AgentPackResolver auth', () {
     _customAuthAndHeadersTests();
     _privateGitHubReleasesAndS3RedirectTests();
-    _githubUrlNormalizationAndFallbackTests();
+    _githubUrlNormalizationTests();
+    _githubTokenFallbackTests();
     _headerParsingAndRedactionTests();
     _propertyReaderAndEnvPolicyParityTests();
   });
@@ -220,7 +221,7 @@ class _PrivateGitHubFixture {
   }
 }
 
-void _githubUrlNormalizationAndFallbackTests() {
+void _githubUrlNormalizationTests() {
   test('normalizes github:// and tag URLs', () {
     expect(
       PackRegistryHttp.normalizeRegistryBase(
@@ -247,7 +248,9 @@ void _githubUrlNormalizationAndFallbackTests() {
       'https://github.com/org/repo/releases/download/v2.0',
     );
   });
+}
 
+void _githubTokenFallbackTests() {
   test(
       'falls back to GH_TOKEN only for GitHub registries and supports raw scheme',
       () {

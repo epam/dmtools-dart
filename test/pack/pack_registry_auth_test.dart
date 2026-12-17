@@ -247,6 +247,20 @@ void _githubUrlNormalizationTests() {
       ),
       'https://github.com/org/repo/releases/download/v2.0',
     );
+    final schemeAsset = PackRegistryHttp.parseGitHubReleaseAsset(
+      'github://org/repo@v1/catalog.json',
+    )!;
+    expect(schemeAsset.owner, 'org');
+    expect(schemeAsset.tag, 'v1');
+    final apiLatest = PackRegistryHttp.parseGitHubReleaseAsset(
+      'https://api.github.com/repos/org/repo/releases/latest/catalog.json',
+    )!;
+    expect(apiLatest.webOrigin, 'https://github.com');
+    final gheTag = PackRegistryHttp.parseGitHubReleaseAsset(
+      'https://ghe.example.com/api/v3/repos/org/repo/releases/tags/v2/p.zip',
+    )!;
+    expect(gheTag.webOrigin, 'https://ghe.example.com');
+    expect(gheTag.tag, 'v2');
   });
 }
 
@@ -314,6 +328,29 @@ void _headerParsingAndRedactionTests() {
         'https://objects.githubusercontent.com/asset/1?X-Amz-Signature=secret',
       ),
       'https://objects.githubusercontent.com/asset/1',
+    );
+    expect(
+      PackRegistryHttp.safeUrlForLog('http://127.0.0.1:8080/a?tok=1'),
+      'http://127.0.0.1:8080/a',
+    );
+    expect(
+      PackRegistryHttp.safeUrlForLog('relative/path?secret=1'),
+      'relative/path',
+    );
+    expect(
+      PackRegistryHttp.sameOrigin(
+          'http://a.example:80/x', 'http://a.example/y'),
+      isTrue,
+    );
+    expect(
+        PackRegistryHttp.sameOrigin('not a uri', 'https://a.example'), isFalse);
+    expect(
+      () => PackRegistryHttp.parseCustomHeaders('[1, 2, 3]'),
+      throwsA(isA<AgentPackException>()),
+    );
+    expect(
+      () => PackRegistryHttp.parseCustomHeaders('{bad'),
+      throwsA(isA<AgentPackException>()),
     );
   });
 }

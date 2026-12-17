@@ -165,31 +165,32 @@ class PackRegistryHttp {
   }
 
   static Map<String, String> _parseJsonHeaders(String trimmed) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(trimmed);
-    } on FormatException {
-      throw const AgentPackException(
-        'Invalid JSON in DMTOOLS_PACK_REGISTRY_HEADERS',
-      );
-    }
-    if (decoded is! Map) {
-      throw const AgentPackException(
-        'Invalid JSON in DMTOOLS_PACK_REGISTRY_HEADERS',
-      );
-    }
+    final decoded = _decodeJsonHeaderMap(trimmed);
     final out = <String, String>{};
     for (final entry in decoded.entries) {
       final name = '${entry.key ?? ''}'.trim();
       final val = entry.value == null ? '' : '${entry.value}'.trim();
-      if (_isValidHeaderName(name) &&
-          _isValidHeaderValue(val) &&
-          val.isNotEmpty) {
+      if (_isAcceptableHeader(name, val)) {
         out[name] = val;
       }
     }
     return out;
   }
+
+  static Map<Object?, Object?> _decodeJsonHeaderMap(String trimmed) {
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map) return decoded;
+    } on FormatException {
+      // handled below
+    }
+    throw const AgentPackException(
+      'Invalid JSON in DMTOOLS_PACK_REGISTRY_HEADERS',
+    );
+  }
+
+  static bool _isAcceptableHeader(String name, String val) =>
+      val.isNotEmpty && _isValidHeaderName(name) && _isValidHeaderValue(val);
 
   static Map<String, String> _parseLineHeaders(String trimmed) {
     final out = <String, String>{};
@@ -721,18 +722,18 @@ class PackRegistryHttp {
 
   /// True when [urlA] and [urlB] share scheme, host, and effective port.
   static bool sameOrigin(String urlA, String urlB) {
-    try {
-      final a = Uri.parse(urlA);
-      final b = Uri.parse(urlB);
-      if (!a.hasScheme || !b.hasScheme || a.host.isEmpty || b.host.isEmpty) {
-        return false;
-      }
-      return a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
-          a.host.toLowerCase() == b.host.toLowerCase() &&
-          _effectivePort(a) == _effectivePort(b);
-    } on FormatException {
-      return false;
-    }
+    final a = _parseOriginUri(urlA);
+    final b = _parseOriginUri(urlB);
+    if (a == null || b == null) return false;
+    return a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+        a.host.toLowerCase() == b.host.toLowerCase() &&
+        _effectivePort(a) == _effectivePort(b);
+  }
+
+  static Uri? _parseOriginUri(String url) {
+    final u = Uri.tryParse(url);
+    if (u == null || !u.hasScheme || u.host.isEmpty) return null;
+    return u;
   }
 
   static int _effectivePort(Uri u) {
@@ -744,27 +745,21 @@ class PackRegistryHttp {
 
   /// Extracts host of [url], or `null` on invalid URI.
   static String? hostOf(String url) {
-    try {
-      final h = Uri.parse(url).host;
-      return h.isEmpty ? null : h;
-    } on FormatException {
-      return null;
-    }
+    final u = Uri.tryParse(url);
+    if (u == null || u.host.isEmpty) return null;
+    return u.host;
   }
 
   /// Strips query parameters and userinfo before logging a URL.
   static String safeUrlForLog(String url) {
-    try {
-      final u = Uri.parse(url);
-      if (!u.hasScheme || u.host.isEmpty) {
-        final q = url.indexOf('?');
-        return q >= 0 ? url.substring(0, q) : url;
-      }
-      final portPart = u.hasPort ? ':${u.port}' : '';
-      return '${u.scheme}://${u.host}$portPart${u.path}';
-    } on FormatException {
-      final q = url.indexOf('?');
-      return q >= 0 ? url.substring(0, q) : url;
-    }
+    final u = _parseOriginUri(url);
+    if (u == null) return _stripQuery(url);
+    final portPart = u.hasPort ? ':${u.port}' : '';
+    return '${u.scheme}://${u.host}$portPart${u.path}';
+  }
+
+  static String _stripQuery(String url) {
+    final q = url.indexOf('?');
+    return q >= 0 ? url.substring(0, q) : url;
   }
 }

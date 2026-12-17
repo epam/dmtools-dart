@@ -3,12 +3,10 @@
 /// (`JsEnvPolicy.defaultAllowed`), so a new property cannot be read by the
 /// reader yet missing from the allowlist.
 ///
-/// Generated from the reader's former string literals; add new names here,
-/// then use the constant in the reader. The `property_names_test` fails when a
-/// reader literal is not declared here.
 library;
 
 import 'property_names_figma_bridge.dart';
+import 'property_names_pack_registry.dart';
 
 /// Configuration property names (Java `PropertyReader` constant parity).
 class PropertyNames {
@@ -671,6 +669,7 @@ class PropertyNames {
     DMTOOLS_CLI_LOG_DIR,
     DMTOOLS_FILE_READ_ALLOWED_PATHS,
     DMTOOLS_JS_LOG_TOOL_CALLS,
+    ...packRegistryProperties,
     FIGMA_BASE_PATH,
     FIGMA_CLIENT_ID,
     FIGMA_CLIENT_SECRET,

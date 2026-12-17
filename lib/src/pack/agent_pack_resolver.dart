@@ -4,18 +4,12 @@
 /// Dart port of the Java `AgentPackResolver` (dm.ai #579); the pack format is
 /// produced by `AgentPackCompiler` (dm.ai #595).
 ///
-/// Pipeline: detect pack → download (URL only; `SOURCE_GITHUB_TOKEN` for
-/// github.com) → verify SHA-256 against the sibling `.sha256` asset (a missing
-/// sidecar skips verification with a loud warning, per the Java reference) →
-/// validate the manifest `agent`/`version` (strict charset — they build the
-/// cache path) → unpack into a staging dir on the cache's own filesystem and
-/// atomically rename into `~/.dmtools/packs/<agent>-<version>/` with zip-slip
-/// protection (no absolute paths, no `..` escapes, no symlink entries, per-file
-/// and total size caps) → verify every unpacked file against the manifest's
-/// per-file sha256 inventory (unlisted zip entries and manifest-listed files
-/// absent from the zip are both rejected) → cache-hit short-circuit → return
-/// the entry config inside the cache (the entry name is containment-checked
-/// against the pack root). Encrypted zips are rejected with a dedicated error.
+/// Pipeline: detect pack → download (with `DMTOOLS_PACK_REGISTRY_TOKEN` /
+/// `DMTOOLS_PACK_REGISTRY_HEADERS` / GitHub Releases API auth) → verify
+/// SHA-256 against the sibling `.sha256` asset → validate manifest
+/// `agent`/`version` → unpack into `~/.dmtools/packs/<agent>-<version>/` with
+/// zip-slip protection → verify unpacked files against manifest sha256
+/// inventory → return the entry config inside the cache.
 library;
 
 import 'dart:convert';
@@ -25,8 +19,9 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
-import '../js/sync_http_client.dart';
+import '../config/property_names_pack_registry.dart';
 import 'pack_provenance.dart';
+import 'pack_registry_http.dart';
 
 /// The outcome of resolving a pack: the unpacked root and the entry config.
 class ResolvedPack {
@@ -69,13 +64,18 @@ class AgentPackResolver {
   /// registry base URL to the `DMTOOLS_PACK_REGISTRY` env var (read lazily on
   /// first use). Pass [registryBaseUrl] to pin the registry explicitly (tests);
   /// an empty string disables the registry hermetically.
-  AgentPackResolver({Directory? packsRoot, String? registryBaseUrl})
-      : _packsRoot =
+  AgentPackResolver({
+    Directory? packsRoot,
+    String? registryBaseUrl,
+    PackRegistryHttp? registryHttp,
+  })  : _packsRoot =
             packsRoot ?? Directory(p.join(_home(), '.dmtools', 'packs')),
         _registryBaseUrl = registryBaseUrl,
-        _registryLookedUp = registryBaseUrl != null;
+        _registryLookedUp = registryBaseUrl != null,
+        _registryHttp = registryHttp ?? PackRegistryHttp();
 
   final Directory _packsRoot;
+  final PackRegistryHttp _registryHttp;
 
   /// The directory unpacked packs are cached under.
   Directory get packsRootDir => _packsRoot;
@@ -105,11 +105,9 @@ class AgentPackResolver {
   String? get _registry {
     if (!_registryLookedUp) {
       _registryLookedUp = true;
-      _registryBaseUrl = Platform.environment['DMTOOLS_PACK_REGISTRY'];
+      _registryBaseUrl = _registryHttp.lookup(dmtoolsPackRegistryProperty);
     }
-    final url = _registryBaseUrl?.trim();
-    if (url == null || url.isEmpty) return null;
-    return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+    return PackRegistryHttp.normalizeRegistryBase(_registryBaseUrl);
   }
 
   /// True when [runArg] names a pack: a `.zip` path that exists, an
@@ -239,18 +237,18 @@ class AgentPackResolver {
 
   /// GETs and JSON-decodes the registry catalog.
   Object? _fetchCatalog(String catalogUrl) {
-    // followRedirects: GitHub-Releases registry bases 302 to a signed CDN
-    // URL (Java parity: the resolver follows redirects on every fetch).
-    final response = SyncHttpClient.get(catalogUrl, followRedirects: true);
+    final response = _registryHttp.fetchAsset(catalogUrl, _registry, null);
     if (response.statusCode != 200) {
-      throw AgentPackException('Failed to read registry catalog: '
-          'HTTP ${response.statusCode} for $catalogUrl');
+      final safeUrl = PackRegistryHttp.safeUrlForLog(catalogUrl);
+      throw AgentPackException(
+          'Failed to read registry catalog: HTTP ${response.statusCode} for $safeUrl');
     }
     try {
       return jsonDecode(response.body);
     } on FormatException catch (e) {
+      final safeUrl = PackRegistryHttp.safeUrlForLog(catalogUrl);
       throw AgentPackException(
-          'Malformed registry catalog $catalogUrl: ${e.message}');
+          'Malformed registry catalog $safeUrl: ${e.message}');
     }
   }
 
@@ -322,58 +320,62 @@ class AgentPackResolver {
   }
 
   File _download(String urlString, String? githubToken) {
-    final headers = <String, String>{'Accept': 'application/octet-stream'};
-    if (githubToken != null && Uri.parse(urlString).host == 'github.com') {
-      headers['Authorization'] = 'Bearer $githubToken';
-    }
-    var effectiveUrl = urlString;
-    var response = SyncHttpClient.get(effectiveUrl,
-        headers: headers, followRedirects: true);
+    final configuredRegistry = _registry;
+    var response =
+        _registryHttp.fetchAsset(urlString, configuredRegistry, githubToken);
+    var fromEarlier = false;
     if (response.statusCode == 404) {
-      final fallback = findReleaseAssetInEarlierReleases(
-        effectiveUrl,
+      final fb = _registryHttp.fetchFromEarlierGitHubReleases(
+        urlString,
+        configuredRegistry,
         githubToken,
-        httpGet: (u, h) {
-          final r = SyncHttpClient.get(u, headers: h, followRedirects: true);
-          return (statusCode: r.statusCode, body: r.body);
-        },
       );
-      if (fallback != null) {
-        final fbResp = SyncHttpClient.get(fallback,
-            headers: headers, followRedirects: true);
-        if (fbResp.statusCode == 200) {
-          stderr.writeln(
-              'Resolved pinned pack asset from earlier release -> $fallback');
-          effectiveUrl = fallback;
-          response = fbResp;
-        }
+      if (fb != null && fb.statusCode == 200) {
+        response = fb;
+        fromEarlier = true;
       }
     }
     if (response.statusCode != 200) {
+      final safeUrl = PackRegistryHttp.safeUrlForLog(urlString);
       throw AgentPackException(
-          'Failed to download pack: HTTP ${response.statusCode} for $urlString');
+          'Failed to download pack: HTTP ${response.statusCode} for $safeUrl');
     }
     final tmp = File(
         '${Directory.systemTemp.path}/dmtools-pack-${DateTime.now().microsecondsSinceEpoch}.zip');
     tmp.writeAsBytesSync(response.bodyBytes);
-    _verifyDownloadedSha256(tmp, effectiveUrl, githubToken);
+    _verifyDownloadedSha256(
+      tmp,
+      urlString,
+      configuredRegistry,
+      githubToken,
+      fromEarlier: fromEarlier,
+    );
     return tmp;
   }
 
   /// Verifies the downloaded zip against the sibling `.sha256` asset.
   void _verifyDownloadedSha256(
-      File zipFile, String zipUrl, String? githubToken) {
-    final headers = <String, String>{'Accept': 'application/octet-stream'};
-    if (githubToken != null && Uri.parse(zipUrl).host == 'github.com') {
-      headers['Authorization'] = 'Bearer $githubToken';
+    File zipFile,
+    String zipUrl,
+    String? configuredRegistry,
+    String? githubToken, {
+    required bool fromEarlier,
+  }) {
+    final shaUrl = '$zipUrl.sha256';
+    var response =
+        _registryHttp.fetchAsset(shaUrl, configuredRegistry, githubToken);
+    if (response.statusCode == 404 && fromEarlier) {
+      response = _registryHttp.fetchFromEarlierGitHubReleases(
+            shaUrl,
+            configuredRegistry,
+            githubToken,
+            logFound: false,
+          ) ??
+          response;
     }
-    final response = SyncHttpClient.get('$zipUrl.sha256',
-        headers: headers, followRedirects: true);
+    final safeUrl = PackRegistryHttp.safeUrlForLog(zipUrl);
     if (response.statusCode != 200) {
-      // Java parity (AgentPackResolver logs a warning): an absent sidecar
-      // means "no checksum published" — verification is skipped, not failed,
-      // but the skip is announced loudly so it shows up in run logs.
-      stderr.writeln('WARNING: no .sha256 checksum asset for $zipUrl '
+      stderr.writeln('WARNING: no .sha256 checksum asset for $safeUrl '
           '(HTTP ${response.statusCode}) — skipping download integrity check');
       return;
     }
@@ -382,7 +384,7 @@ class AgentPackResolver {
     if (expected.toLowerCase() != actual) {
       zipFile.deleteSync();
       throw AgentPackException(
-          'SHA-256 mismatch for $zipUrl (expected $expected, got $actual)');
+          'SHA-256 mismatch for $safeUrl (expected $expected, got $actual)');
     }
   }
 

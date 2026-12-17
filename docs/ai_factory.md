@@ -110,6 +110,16 @@ no registry configured fails with an explicit error naming the env var.
 `@latest` tracks the newest published pack; pin an explicit version
 (`pr_review@0.1.2`) when a leg must not float.
 
+For **private** pack registries (private GitHub Releases, Artifactory/JFrog,
+GitLab Package Registry), configure authentication with the same variables as
+`dmtools-java` — no local HTTP mirror (`python3 -m http.server`) or manual
+`gh release download` is needed:
+
+- `DMTOOLS_PACK_REGISTRY`: registry base URL or `github://your-org/your-agents-repo[@<tag>]`
+- `DMTOOLS_PACK_REGISTRY_TOKEN`: auth token (falls back to `SOURCE_GITHUB_TOKEN` / `GH_TOKEN` / `GITHUB_TOKEN` for GitHub URLs; private GitHub Releases are resolved transparently via the REST API asset endpoint with `Accept: application/octet-stream`, stripping `Authorization` and custom headers on cross-host `301/302/307/308` S3 redirects)
+- `DMTOOLS_PACK_REGISTRY_AUTH_SCHEME`: `Authorization` scheme prefix (default `Bearer`; `raw`/`none` sends token verbatim)
+- `DMTOOLS_PACK_REGISTRY_HEADERS`: custom headers as JSON (`{"X-JFrog-Art-Api":"..."}`) or `Header: Value` lines
+
 `DEFAULT_TRACKER=github` + `cliPromptsByTracker.github` (gh-125) keep machine
 comments on GitHub issues in GitHub-flavored Markdown: the CliAgent resolves
 tracker prompts by the active tracker, and the format file bans the Jira wiki

@@ -41,7 +41,7 @@ class JsEnvPolicy {
     'PASSWORD', 'PASSWORDS', 'PASSWD', 'PASS', 'CREDENTIAL', 'CREDENTIALS',
     'AUTH', 'AUTHORIZATION', 'LOGIN', 'PRIVATE', 'CERT', 'CERTIFICATE',
     'SIGNATURE', 'COOKIE', 'COOKIES', 'SESSION', 'BEARER', 'PASSPHRASE',
-    'APIKEY',
+    'APIKEY', 'HEADERS',
   };
 
   static final RegExp _validName = RegExp(r'^[A-Za-z][A-Za-z0-9_]*$');

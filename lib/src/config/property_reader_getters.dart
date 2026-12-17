@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'property_names.dart';
 import 'property_names_figma_bridge.dart';
+import 'property_names_pack_registry.dart';
 import 'property_reader.dart';
 
 /// Splits a comma-separated value into an upper-case immutable set.
@@ -397,6 +398,20 @@ extension PropertyReaderGetters on PropertyReader {
 
   /// GitHub access token. Key: `SOURCE_GITHUB_TOKEN`.
   String? getGithubToken() => getValue(PropertyNames.SOURCE_GITHUB_TOKEN);
+
+  /// Agent pack registry base URL. Key: `DMTOOLS_PACK_REGISTRY`.
+  String? getPackRegistry() => getValue(dmtoolsPackRegistryProperty);
+
+  /// Agent pack registry auth token. Key: `DMTOOLS_PACK_REGISTRY_TOKEN`.
+  String? getPackRegistryToken() => getValue(dmtoolsPackRegistryTokenProperty);
+
+  /// Agent pack registry auth scheme. Key: `DMTOOLS_PACK_REGISTRY_AUTH_SCHEME`.
+  String? getPackRegistryAuthScheme() =>
+      getValue(dmtoolsPackRegistryAuthSchemeProperty);
+
+  /// Agent pack registry custom headers. Key: `DMTOOLS_PACK_REGISTRY_HEADERS`.
+  String? getPackRegistryHeaders() =>
+      getValue(dmtoolsPackRegistryHeadersProperty);
 
   /// GitHub workspace path. Key: `SOURCE_GITHUB_WORKSPACE`.
   String? getGithubWorkspace() =>

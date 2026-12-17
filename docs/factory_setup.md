@@ -145,8 +145,11 @@ module.exports = {
 Each runner is a thin child that only overrides the provider env (everything
 else is inherited from the parent pipeline, which the engine resolves as an
 agent pack from the release registry — no agents checkout is cloned anywhere;
-the registry base URL comes from the `DMTOOLS_PACK_REGISTRY` env var, and
-`pack:` prompt references resolve against the unpacked parent pack):
+the registry base URL comes from `DMTOOLS_PACK_REGISTRY` — public URL, private
+GitHub Releases URL / `github://your-org/your-agents-repo` with
+`DMTOOLS_PACK_REGISTRY_TOKEN`, or private Artifactory/GitLab with
+`DMTOOLS_PACK_REGISTRY_HEADERS` — and `pack:` prompt references resolve against
+the unpacked parent pack):
 
 ```json
 // .dmtools/runners/fa-story-dev.json

@@ -81,3 +81,21 @@ void seedGlobalEnvDefaults(
     }
   }
 }
+
+/// Copies `Platform.environment` and seeds `~/.dmtools/{env,dmtools.env}`
+/// defaults for keys absent or empty in the OS environment, respecting
+/// [testIsolation] and [isolatedEnv].
+Map<String, String> platformEnvironmentWithGlobalDefaults({
+  required bool testIsolation,
+  required Map<String, String> isolatedEnv,
+}) {
+  final baseEnv = Map<String, String>.from(Platform.environment);
+  seedGlobalEnvDefaults(
+    baseEnv,
+    loadGlobalEnvFiles(
+      env: testIsolation ? isolatedEnv : Platform.environment,
+      testIsolation: testIsolation,
+    ),
+  );
+  return baseEnv;
+}

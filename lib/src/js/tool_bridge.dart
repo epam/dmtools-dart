@@ -519,7 +519,10 @@ class ToolBridge {
   /// `dmtools.env` from the working directory and job-level overrides
   /// applied over it in that order.
   Map<String, String> _cliProcessEnv(String? workDir) {
-    final env = Map<String, String>.from(Platform.environment);
+    final env = platformEnvironmentWithGlobalDefaults(
+      testIsolation: PropertyReader.testIsolation,
+      isolatedEnv: PropertyReader.testEnvironment,
+    );
     env['GIT_PAGER'] = 'cat';
     env['GIT_TERMINAL_PROMPT'] = '0';
     var path = env['PATH'] ?? '';
@@ -532,15 +535,6 @@ class ToolBridge {
       if (!path.contains(dir)) path = '$path:$dir';
     }
     env['PATH'] = path;
-    seedGlobalEnvDefaults(
-      env,
-      loadGlobalEnvFiles(
-        env: PropertyReader.testIsolation
-            ? PropertyReader.testEnvironment
-            : Platform.environment,
-        testIsolation: PropertyReader.testIsolation,
-      ),
-    );
     final workDirEnv = workDir != null
         ? parseEnvFile('$workDir/dmtools.env')
         : const <String, String>{};

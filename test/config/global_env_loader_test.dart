@@ -152,5 +152,18 @@ void main() {
       expect(target['EMPTY_ME'], 'filled-from-global');
       expect(target['NEW_KEY'], 'added-from-global');
     });
+
+    test('platformEnvironmentWithGlobalDefaults seeds isolated global dir', () {
+      final globalDir = Directory('${tmpDir.path}/plat_global')..createSync();
+      File('${globalDir.path}/dmtools.env').writeAsStringSync(
+        'DMTOOLS_PLAT_SEEDED_TEST_KEY=seeded-ok\n',
+      );
+      final merged = platformEnvironmentWithGlobalDefaults(
+        testIsolation: true,
+        isolatedEnv: {'DMTOOLS_INSTALL_DIR': globalDir.path},
+      );
+      expect(merged['DMTOOLS_PLAT_SEEDED_TEST_KEY'], 'seeded-ok');
+      expect(merged['PATH'], isNotNull);
+    });
   });
 }

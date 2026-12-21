@@ -31,6 +31,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../config/env_file_parser.dart';
+import '../config/global_env_loader.dart';
 import '../config/property_reader.dart';
 import '../config/property_reader_getters.dart';
 import '../js/job_runner.dart';
@@ -626,8 +627,18 @@ class CliAgent {
     bool applyEnvFilters,
   ) {
     final workDirEnv = parseEnvFile('$workDir/dmtools.env');
+    final baseEnv = Map<String, String>.from(Platform.environment);
+    seedGlobalEnvDefaults(
+      baseEnv,
+      loadGlobalEnvFiles(
+        env: PropertyReader.testIsolation
+            ? PropertyReader.testEnvironment
+            : Platform.environment,
+        testIsolation: PropertyReader.testIsolation,
+      ),
+    );
     var env = {
-      ...Platform.environment,
+      ...baseEnv,
       ...workDirEnv,
       ...PropertyReader.resolveEnvVariables(PropertyReader.getOverrides(),
           extraEnv: workDirEnv, basePath: workDir)

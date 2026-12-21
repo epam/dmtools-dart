@@ -10,14 +10,18 @@
 /// 3. `dmtools.env` file — loaded from the project root first, then the
 ///    working directory (Java `loadEnvFileProperties`). Accepted only for
 ///    non-empty values; empty entries fall through.
-/// 4. OS environment variables — `Platform.environment`, returned as-is.
-/// 5. Method-level default (if provided).
+/// 4. OS environment variables — `Platform.environment` (non-empty wins over
+///    global defaults; empty or absent keys check global defaults next).
+/// 5. Global user defaults — `~/.dmtools/dmtools.env` and `~/.dmtools/env`
+///    (non-empty values only; `dmtools.env` overrides `env`).
+/// 6. Method-level default (if provided).
 library;
 
 import 'dart:async';
 import 'dart:io';
 
 import 'env_file_parser.dart';
+import 'global_env_loader.dart';
 
 /// Core property reader with resolution chain and override management.
 ///
@@ -246,6 +250,8 @@ class PropertyReader {
   bool _configPropsLoaded = false;
   Map<String, String>? _envProps;
   bool _envPropsLoaded = false;
+  Map<String, String>? _globalEnvProps;
+  bool _globalEnvPropsLoaded = false;
   String? _projectRoot;
 
   /// Resolves a property key through the full chain.
@@ -279,8 +285,17 @@ class PropertyReader {
     }
     // 4. OS environment variables (or the isolated test map).
     final env = testIsolation ? testEnvironment : Platform.environment;
+    final osValue = env[key];
+    if (osValue != null && osValue.isNotEmpty) {
+      return osValue;
+    }
+    // 5. Global ~/.dmtools/dmtools.env and ~/.dmtools/env fallback.
+    final globalValue = _ensureGlobalEnvLoaded(env)[key];
+    if (globalValue != null && globalValue.isNotEmpty) {
+      return globalValue;
+    }
     if (env.containsKey(key)) {
-      return env[key];
+      return osValue;
     }
     return null;
   }
@@ -301,6 +316,17 @@ class PropertyReader {
     _envProps =
         _isolationBlocksDefaultFiles() ? {} : _loadEnvFile('dmtools.env');
     _envPropsLoaded = true;
+  }
+
+  Map<String, String> _ensureGlobalEnvLoaded(Map<String, String> env) {
+    if (!_globalEnvPropsLoaded) {
+      _globalEnvProps = loadGlobalEnvFiles(
+        env: env,
+        testIsolation: testIsolation,
+      );
+      _globalEnvPropsLoaded = true;
+    }
+    return _globalEnvProps!;
   }
 
   /// Lazily loads the `config.properties` tier and caches it (the Dart
@@ -435,6 +461,8 @@ class PropertyReader {
     _configPropsLoaded = false;
     _envProps = null;
     _envPropsLoaded = false;
+    _globalEnvProps = null;
+    _globalEnvPropsLoaded = false;
     _projectRoot = null;
   }
 }

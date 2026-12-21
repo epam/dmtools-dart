@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../config/env_file_parser.dart';
+import '../config/global_env_loader.dart';
 import '../config/property_reader.dart';
 import '../config/property_reader_getters.dart';
 import '../integrations/cli/allowed_base.dart';
@@ -531,6 +532,15 @@ class ToolBridge {
       if (!path.contains(dir)) path = '$path:$dir';
     }
     env['PATH'] = path;
+    seedGlobalEnvDefaults(
+      env,
+      loadGlobalEnvFiles(
+        env: PropertyReader.testIsolation
+            ? PropertyReader.testEnvironment
+            : Platform.environment,
+        testIsolation: PropertyReader.testIsolation,
+      ),
+    );
     final workDirEnv = workDir != null
         ? parseEnvFile('$workDir/dmtools.env')
         : const <String, String>{};

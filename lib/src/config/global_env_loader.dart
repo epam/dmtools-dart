@@ -99,3 +99,21 @@ Map<String, String> platformEnvironmentWithGlobalDefaults({
   );
   return baseEnv;
 }
+
+/// Resolves [key] across [env] first (returning any non-empty value), else
+/// non-empty [globalEnv] fallback, else [env]'s raw entry if present.
+String? resolveEnvOrGlobalValue(
+  String key,
+  Map<String, String> env,
+  Map<String, String> globalEnv,
+) {
+  final osValue = env[key];
+  if (osValue != null && osValue.isNotEmpty) {
+    return osValue;
+  }
+  final globalValue = globalEnv[key];
+  if (globalValue != null && globalValue.isNotEmpty) {
+    return globalValue;
+  }
+  return env[key];
+}

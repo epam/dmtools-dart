@@ -283,21 +283,9 @@ class PropertyReader {
     if (envValue != null && envValue.isNotEmpty) {
       return envValue;
     }
-    // 4. OS environment variables (or the isolated test map).
+    // 4. OS environment variables + 5. Global ~/.dmtools/{dmtools.env,env}.
     final env = testIsolation ? testEnvironment : Platform.environment;
-    final osValue = env[key];
-    if (osValue != null && osValue.isNotEmpty) {
-      return osValue;
-    }
-    // 5. Global ~/.dmtools/dmtools.env and ~/.dmtools/env fallback.
-    final globalValue = _ensureGlobalEnvLoaded(env)[key];
-    if (globalValue != null && globalValue.isNotEmpty) {
-      return globalValue;
-    }
-    if (env.containsKey(key)) {
-      return osValue;
-    }
-    return null;
+    return resolveEnvOrGlobalValue(key, env, _ensureGlobalEnvLoaded(env));
   }
 
   /// Resolves a property key, returning [defaultValue] if not found or empty.

@@ -3,11 +3,11 @@ import 'dart:io';
 import 'package:dmtools/dmtools.dart';
 import 'package:test/test.dart';
 
-void main() {
-  late Directory tmpDir;
+late Directory _tmpDir;
 
+void main() {
   setUp(() {
-    tmpDir = Directory.systemTemp.createTempSync('dmtools_global_env_');
+    _tmpDir = Directory.systemTemp.createTempSync('dmtools_global_env_');
     PropertyReader.testIsolation = true;
     PropertyReader.testEnvironment.clear();
   });
@@ -16,11 +16,17 @@ void main() {
     PropertyReader.clearOverrides();
     PropertyReader.testIsolation = false;
     PropertyReader.testEnvironment.clear();
-    if (tmpDir.existsSync()) {
-      tmpDir.deleteSync(recursive: true);
+    if (_tmpDir.existsSync()) {
+      _tmpDir.deleteSync(recursive: true);
     }
   });
 
+  _testLoaderHelpers();
+  _testPropertyReaderFallback();
+  _testSeedingHelpers();
+}
+
+void _testLoaderHelpers() {
   group('resolveGlobalDmtoolsDir & loadGlobalEnvFiles', () {
     test('returns null under testIsolation when DMTOOLS_INSTALL_DIR is unset',
         () {
@@ -63,16 +69,13 @@ void main() {
     });
 
     test('loads ~/.dmtools/env and ~/.dmtools/dmtools.env with precedence', () {
-      final globalDir = Directory('${tmpDir.path}/global')..createSync();
+      final globalDir = Directory('${_tmpDir.path}/global')..createSync();
       File('${globalDir.path}/env').writeAsStringSync(
-        'GLOBAL_ENV_ONLY=from-env\n'
-        'SHARED_GLOBAL=from-env\n',
+        'GLOBAL_ENV_ONLY=from-env\nSHARED_GLOBAL=from-env\n',
       );
       File('${globalDir.path}/dmtools.env').writeAsStringSync(
-        'GLOBAL_DMTOOLS_ONLY=from-dmtools-env\n'
-        'SHARED_GLOBAL=from-dmtools-env\n',
+        'GLOBAL_DMTOOLS_ONLY=from-dmtools-env\nSHARED_GLOBAL=from-dmtools-env\n',
       );
-
       final loaded = loadGlobalEnvFiles(
         env: {'DMTOOLS_INSTALL_DIR': globalDir.path},
         testIsolation: true,
@@ -83,11 +86,10 @@ void main() {
     });
 
     test('skips non-regular files and unreadable UTF-8 files safely', () {
-      final globalDir = Directory('${tmpDir.path}/global_edge')..createSync();
+      final globalDir = Directory('${_tmpDir.path}/global_edge')..createSync();
       Directory('${globalDir.path}/env').createSync();
       File('${globalDir.path}/dmtools.env')
           .writeAsBytesSync(const <int>[0xFF, 0xFE, 0x00]);
-
       final loaded = loadGlobalEnvFiles(
         env: {'DMTOOLS_INSTALL_DIR': globalDir.path},
         testIsolation: true,
@@ -95,28 +97,25 @@ void main() {
       expect(loaded, isEmpty);
     });
   });
+}
 
+void _testPropertyReaderFallback() {
   group('PropertyReader global env fallback & precedence', () {
     test(
         'local dmtools.env and OS env win over global ~/.dmtools/{env,dmtools.env}',
         () {
-      final globalDir = Directory('${tmpDir.path}/home_dmtools')..createSync();
+      final globalDir = Directory('${_tmpDir.path}/home_dmtools')..createSync();
       File('${globalDir.path}/env').writeAsStringSync(
-        'FROM_GLOBAL_ENV=global-env\n'
-        'FROM_GLOBAL_BOTH=global-env\n'
-        'OS_WINS=global-env\n'
-        'LOCAL_WINS=global-env\n',
+        'FROM_GLOBAL_ENV=global-env\nFROM_GLOBAL_BOTH=global-env\n'
+        'OS_WINS=global-env\nLOCAL_WINS=global-env\n',
       );
       File('${globalDir.path}/dmtools.env').writeAsStringSync(
-        'FROM_GLOBAL_BOTH=global-dmtools-env\n'
-        'OS_WINS=global-dmtools-env\n'
+        'FROM_GLOBAL_BOTH=global-dmtools-env\nOS_WINS=global-dmtools-env\n'
         'LOCAL_WINS=global-dmtools-env\n',
       );
-
-      final projectDir = Directory('${tmpDir.path}/repo')..createSync();
-      File('${projectDir.path}/dmtools.env').writeAsStringSync(
-        'LOCAL_WINS=local-project\n',
-      );
+      final projectDir = Directory('${_tmpDir.path}/repo')..createSync();
+      File('${projectDir.path}/dmtools.env')
+          .writeAsStringSync('LOCAL_WINS=local-project\n');
 
       PropertyReader.testEnvironment['DMTOOLS_INSTALL_DIR'] = globalDir.path;
       PropertyReader.testEnvironment['OS_WINS'] = 'os-env-value';
@@ -130,12 +129,15 @@ void main() {
       expect(reader.getValue('EMPTY_OS_KEY'), '');
 
       reader.resetForTesting();
-      File('${globalDir.path}/env').writeAsStringSync(
-        'EMPTY_OS_KEY=filled-by-global\n',
-      );
+      File('${globalDir.path}/env')
+          .writeAsStringSync('EMPTY_OS_KEY=filled-by-global\n');
       expect(reader.getValue('EMPTY_OS_KEY'), 'filled-by-global');
     });
+  });
+}
 
+void _testSeedingHelpers() {
+  group('subprocess global env seeding helpers', () {
     test(
         'seedGlobalEnvDefaults preserves non-empty OS env and fills missing/empty',
         () {
@@ -154,7 +156,7 @@ void main() {
     });
 
     test('platformEnvironmentWithGlobalDefaults seeds isolated global dir', () {
-      final globalDir = Directory('${tmpDir.path}/plat_global')..createSync();
+      final globalDir = Directory('${_tmpDir.path}/plat_global')..createSync();
       File('${globalDir.path}/dmtools.env').writeAsStringSync(
         'DMTOOLS_PLAT_SEEDED_TEST_KEY=seeded-ok\n',
       );

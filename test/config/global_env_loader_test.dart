@@ -21,13 +21,14 @@ void main() {
     }
   });
 
-  _testLoaderHelpers();
+  _testDirResolution();
+  _testFileLoading();
   _testPropertyReaderFallback();
   _testSeedingHelpers();
 }
 
-void _testLoaderHelpers() {
-  group('resolveGlobalDmtoolsDir & loadGlobalEnvFiles', () {
+void _testDirResolution() {
+  group('resolveGlobalDmtoolsDir', () {
     test('returns null under testIsolation when DMTOOLS_INSTALL_DIR is unset',
         () {
       expect(
@@ -67,7 +68,11 @@ void _testLoaderHelpers() {
         isNull,
       );
     });
+  });
+}
 
+void _testFileLoading() {
+  group('loadGlobalEnvFiles', () {
     test('loads ~/.dmtools/env and ~/.dmtools/dmtools.env with precedence', () {
       final globalDir = Directory('${_tmpDir.path}/global')..createSync();
       File('${globalDir.path}/env').writeAsStringSync(

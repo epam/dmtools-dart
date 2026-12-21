@@ -31,6 +31,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../config/env_file_parser.dart';
+import '../config/global_env_loader.dart';
 import '../config/property_reader.dart';
 import '../config/property_reader_getters.dart';
 import '../js/job_runner.dart';
@@ -626,8 +627,12 @@ class CliAgent {
     bool applyEnvFilters,
   ) {
     final workDirEnv = parseEnvFile('$workDir/dmtools.env');
+    final baseEnv = platformEnvironmentWithGlobalDefaults(
+      testIsolation: PropertyReader.testIsolation,
+      isolatedEnv: PropertyReader.testEnvironment,
+    );
     var env = {
-      ...Platform.environment,
+      ...baseEnv,
       ...workDirEnv,
       ...PropertyReader.resolveEnvVariables(PropertyReader.getOverrides(),
           extraEnv: workDirEnv, basePath: workDir)
@@ -785,14 +790,9 @@ class CliAgent {
   }
 }
 
-/// A JS action crashed with an uncaught exception while
-/// [CliAgent.failOnJsActionErrors] is on — Java Teammate epam/dm.ai#585
-/// parity: the message carries the full JS error text so the failing CI
-/// step shows what actually broke.
+/// Thrown when a JS action crashes while [CliAgent.failOnJsActionErrors] is on.
 class _JsActionUncaughtException implements Exception {
   const _JsActionUncaughtException(this.message);
-
-  /// The full error text (action name, ticket, JS error).
   final String message;
 
   @override

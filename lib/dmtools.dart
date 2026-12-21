@@ -33,6 +33,7 @@ export 'src/cli/stdin_payload.dart';
 export 'src/cli/encoding_detector.dart';
 export 'src/cli/job_registry.dart';
 export 'src/cli/run_command_processor.dart';
+export 'src/config/global_env_loader.dart';
 export 'src/config/property_reader.dart';
 export 'src/config/property_reader_ai_getters.dart';
 export 'src/config/property_reader_getters.dart';

@@ -47,7 +47,8 @@ Environment Variables:
 
 Environment Files:
   The tool automatically loads environment variables from dmtools.env
-  (project root first, then the current working directory).
+  (project root / working directory first, with global fallback to
+  ~/.dmtools/dmtools.env and ~/.dmtools/env across repositories).
 
   Common variables:
   - JIRA_BASE_PATH, JIRA_EMAIL, JIRA_API_TOKEN

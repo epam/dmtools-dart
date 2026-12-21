@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../config/env_file_parser.dart';
+import '../config/global_env_loader.dart';
 import '../config/property_reader.dart';
 import '../config/property_reader_getters.dart';
 import '../integrations/cli/allowed_base.dart';
@@ -518,7 +519,10 @@ class ToolBridge {
   /// `dmtools.env` from the working directory and job-level overrides
   /// applied over it in that order.
   Map<String, String> _cliProcessEnv(String? workDir) {
-    final env = Map<String, String>.from(Platform.environment);
+    final env = platformEnvironmentWithGlobalDefaults(
+      testIsolation: PropertyReader.testIsolation,
+      isolatedEnv: PropertyReader.testEnvironment,
+    );
     env['GIT_PAGER'] = 'cat';
     env['GIT_TERMINAL_PROMPT'] = '0';
     var path = env['PATH'] ?? '';

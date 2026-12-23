@@ -39,6 +39,7 @@ import '../pack/pack_provenance.dart';
 import 'cli_agent_params.dart';
 import 'cli_command_builder.dart';
 import 'cli_execution_helper.dart';
+import 'cli_failure_support.dart';
 import 'ticket_input_context_builder.dart';
 import 'ticket_smart_sources.dart';
 
@@ -87,6 +88,8 @@ class CliAgent {
 
   /// Set when `preCliJSAction` threw an uncaught exception in loud mode.
   bool _preCliSetupThrew = false;
+
+  bool _postJsRan = false;
 
   /// Result of the `cliCommands` phase — used by the reset hook.
   CliExecutionResult? _cliResult;
@@ -161,12 +164,13 @@ class CliAgent {
           skip: params.skipPreCliJSAction);
       response = await _runResponsePhase(workDir);
       await _executeScriptHook('cache', params.cache, workDir, response);
-      return {
-        'success': true,
-        'contextId': params.contextId,
-        'response': response,
-        if (_preCliSetupThrew) 'unexpectedSetupFailure': true,
-      };
+      return buildCliAgentRunResult(
+        contextId: params.contextId,
+        response: response,
+        preCliSetupThrew: _preCliSetupThrew,
+        postJsRan: _postJsRan,
+        cliResult: _cliResult,
+      );
     } finally {
       await _executeScriptHook('reset', params.reset, workDir,
           _cliResult != null ? _extractResponse(_cliResult!) : null);
@@ -193,7 +197,7 @@ class CliAgent {
       if (script.endsWith('.js')) {
         jsRunner.runScript(
           scriptPath: script,
-          jobParams: _buildJobParams(response, null),
+          jobParams: buildCliAgentJobParams(params: params, response: response),
           workingDirectory: workDir,
           config: JsRunConfig(
             extraGlobals: {'workingDirectory': workDir},
@@ -240,14 +244,26 @@ class CliAgent {
       return null;
     }
     if (actionPath == null || actionPath.trim().isEmpty) return null;
+    if (name == 'postJSAction') _postJsRan = true;
     try {
       final result = jsRunner.runScript(
         scriptPath: actionPath,
-        jobParams: _buildJobParams(response, inputFolderPath),
+        jobParams: buildCliAgentJobParams(
+          params: params,
+          response: response,
+          inputFolderPath: inputFolderPath,
+        ),
         ticket: _resolvedTicketData ?? ticketData,
         workingDirectory: workDir,
         config: JsRunConfig(
-          extraGlobals: _buildExtraGlobals(response, inputFolderPath, workDir),
+          extraGlobals: buildCliAgentExtraGlobals(
+            params: params,
+            workDir: workDir,
+            response: response,
+            inputFolderPath: inputFolderPath,
+            cliResult: _cliResult,
+            includeCliOutcome: name == 'postJSAction',
+          ),
           contextParams: _metadataContextParams(),
         ),
       );
@@ -476,7 +492,10 @@ class CliAgent {
     try {
       return jsRunner.runScript(
         scriptPath: actionPath,
-        jobParams: _buildJobParams(null, _inputContextPath),
+        jobParams: buildCliAgentJobParams(
+          params: params,
+          inputFolderPath: _inputContextPath,
+        ),
         ticket: _resolvedTicketData ?? ticketData,
         workingDirectory: workDir,
         config: JsRunConfig(
@@ -578,7 +597,14 @@ class CliAgent {
   /// Merges the standard JS action globals with action-specific [context].
   Map<String, dynamic> _mergeContextGlobals(
           Map<String, dynamic> context, String workDir) =>
-      {..._buildExtraGlobals(null, _inputContextPath, workDir), ...context};
+      {
+        ...buildCliAgentExtraGlobals(
+          params: params,
+          workDir: workDir,
+          inputFolderPath: _inputContextPath,
+        ),
+        ...context,
+      };
 
   /// Whether the strict-mode guard applies: `requireCliOutputFile=true` and
   /// the CLI produced no output response — the same condition that makes
@@ -749,44 +775,6 @@ class CliAgent {
     if (dir.existsSync()) {
       dir.deleteSync(recursive: true);
     }
-  }
-
-  // ------------------------------------------------------------------
-  // JS context building
-  // ------------------------------------------------------------------
-
-  /// Builds the job-params map passed as `params.jobParams` to JS actions.
-  Map<String, dynamic> _buildJobParams(
-    String? response,
-    String? inputFolderPath,
-  ) {
-    return {
-      'cliCommands': params.cliCommands,
-      if (params.cliPrompt != null) 'cliPrompt': params.cliPrompt,
-      if (params.contextId.isNotEmpty) 'contextId': params.contextId,
-      if (params.customParams != null) 'customParams': params.customParams,
-      if (params.metadata != null) 'metadata': params.metadata,
-      if (params.initiator != null) 'initiator': params.initiator,
-      if (params.outputType != null) 'outputType': params.outputType,
-      if (response != null) 'response': response,
-      if (inputFolderPath != null) 'inputFolderPath': inputFolderPath,
-    };
-  }
-
-  /// Builds the extra top-level JS globals for JS actions.
-  ///
-  /// Mirrors Java `prepareJsExecutor` `.with()` bindings.
-  Map<String, dynamic> _buildExtraGlobals(
-    String? response,
-    String? inputFolderPath,
-    String workDir,
-  ) {
-    return {
-      if (response != null) 'response': response,
-      if (inputFolderPath != null) 'inputFolderPath': inputFolderPath,
-      'workingDirectory': workDir,
-      if (params.customParams != null) 'customParams': params.customParams,
-    };
   }
 }
 

@@ -6,6 +6,7 @@ library;
 export 'src/agents/agent_factory.dart';
 export 'src/agents/cli_agent.dart';
 export 'src/agents/cli_agent_params.dart';
+export 'src/agents/cli_failure_support.dart';
 export 'src/agents/github_ticket_source.dart';
 export 'src/agents/github_tracker_client.dart';
 export 'src/agents/gitlab_ticket_source.dart';

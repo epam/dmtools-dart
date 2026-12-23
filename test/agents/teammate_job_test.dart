@@ -205,7 +205,8 @@ void delegationRunTests() {
 
 void delegationFailureTests() {
   group('TeammateJob failure semantics', () {
-    test('command failure surfaces in the response but keeps the lifecycle',
+    test(
+        'unhandled CLI command failure fails TeammateJob while preserving per-ticket response',
         () async {
       final tmp = await _createTempDir();
       try {
@@ -219,12 +220,9 @@ void delegationFailureTests() {
           ticketSource: (_) async => [hydratedTicket],
         );
         final result = await job.run();
-        // Java parity: the lifecycle completes (reset always runs); the
-        // command error is visible in the response text, not as a thrown
-        // agent failure.
-        expect(result['success'], isTrue);
+        expect(result['success'], isFalse);
+        expect(result['error'], contains('PROJ-1'));
         final results = result['results'] as List;
-        expect(results.single['success'], isTrue);
         expect(results.single['response'], contains('CLI Command: exit 3'));
         expect(results.single['response'], contains('Error'));
       } finally {

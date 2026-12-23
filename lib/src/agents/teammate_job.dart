@@ -138,22 +138,37 @@ class TeammateJob {
     final unhandledCliFailures = <String>[];
     for (final ticket in tickets) {
       final outcome = await _runTicket(ticket);
+      results.add(outcome.result);
       if (outcome.postJsError != null) {
-        results.add(outcome.result);
         return {
           'success': false,
           'error': outcome.postJsError,
           'results': results,
         };
       }
-      if (outcome.key != null && outcome.setupThrew) {
-        unexpectedSetupFailures.add(outcome.key!);
-      }
-      if (outcome.key != null && outcome.cliFailedUnhandled) {
-        unhandledCliFailures.add(outcome.key!);
-      }
-      results.add(outcome.result);
+      _recordOutcomeFailures(
+          outcome, unexpectedSetupFailures, unhandledCliFailures);
     }
+    return _finalizeTicketResults(
+        results, unexpectedSetupFailures, unhandledCliFailures);
+  }
+
+  void _recordOutcomeFailures(
+    _TicketOutcome outcome,
+    List<String> unexpectedSetupFailures,
+    List<String> unhandledCliFailures,
+  ) {
+    final key = outcome.key;
+    if (key == null) return;
+    if (outcome.setupThrew) unexpectedSetupFailures.add(key);
+    if (outcome.cliFailedUnhandled) unhandledCliFailures.add(key);
+  }
+
+  Map<String, dynamic> _finalizeTicketResults(
+    List<Map<String, dynamic>> results,
+    List<String> unexpectedSetupFailures,
+    List<String> unhandledCliFailures,
+  ) {
     final hardStop =
         _buildEndOfRunError(unexpectedSetupFailures, unhandledCliFailures);
     if (hardStop != null) {
@@ -383,7 +398,7 @@ class TeammateJob {
     final errorLabel = (params['errorLabel'] as String?)?.trim() ?? '';
     if (errorLabel.isNotEmpty) {
       try {
-        await (labelAdder ?? _defaultLabelAdder)(key, errorLabel);
+        await _resolveLabelAdder()(key, errorLabel);
       } catch (_) {}
     }
   }
@@ -394,16 +409,11 @@ class TeammateJob {
           ? _gitlabCommentPoster
           : (_sourceIsGithub ? _githubCommentPoster : _jiraCommentPoster));
 
-  Future<void> _defaultLabelAdder(String key, String label) async {
-    if (_sourceIsGitlab) {
-      GitlabTrackerClient().addLabel(key, label);
-    } else if (_sourceIsGithub) {
-      GithubTrackerClient().addLabel(key, label);
-    } else {
-      SyncToolDispatcher(PropertyReader())
-          .execute('jira_add_label', {'key': key, 'label': label});
-    }
-  }
+  TeammateLabelAdder _resolveLabelAdder() =>
+      labelAdder ??
+      (_sourceIsGitlab
+          ? _gitlabLabelAdder
+          : (_sourceIsGithub ? _githubLabelAdder : _jiraLabelAdder));
 
   /// Whether [result] reached the end of `Teammate.runJobImpl` where Java
   /// calls `postCompletionComment` with a non-empty `initiator`: skipped
@@ -519,6 +529,19 @@ Future<void> _githubCommentPoster(String key, String body) async {
 /// GitLab issues tracker client (Java `GitLabTrackerClient.postComment`).
 Future<void> _gitlabCommentPoster(String key, String body) async {
   GitlabTrackerClient().postComment(key, body);
+}
+
+Future<void> _jiraLabelAdder(String key, String label) async {
+  SyncToolDispatcher(PropertyReader())
+      .execute('jira_add_label', {'key': key, 'label': label});
+}
+
+Future<void> _githubLabelAdder(String key, String label) async {
+  GithubTrackerClient().addLabel(key, label);
+}
+
+Future<void> _gitlabLabelAdder(String key, String label) async {
+  GitlabTrackerClient().addLabel(key, label);
 }
 
 /// Merges a raw ticket payload and a raw comments payload into one ticket

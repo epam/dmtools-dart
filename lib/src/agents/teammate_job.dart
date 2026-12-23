@@ -20,6 +20,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'cli_agent.dart';
+import 'cli_failure_support.dart';
 import 'github_ticket_source.dart';
 import 'github_tracker_client.dart';
 import 'gitlab_ticket_source.dart';
@@ -36,6 +37,9 @@ typedef TeammateTicketSource = Future<List<Map<String, dynamic>>> Function(
 
 /// Posts a trace/status comment to [key] (Jira comment parity).
 typedef TeammateCommentPoster = Future<void> Function(String key, String body);
+
+/// Adds a label to [key] (optional `errorLabel` sink).
+typedef TeammateLabelAdder = Future<void> Function(String key, String label);
 
 /// Ticket-driven Teammate job.
 ///
@@ -58,6 +62,7 @@ class TeammateJob {
     this.workingDirectory,
     this.ticketSource,
     this.commentPoster,
+    this.labelAdder,
     this.propertyReader,
     this.jsRunner,
   });
@@ -73,6 +78,9 @@ class TeammateJob {
 
   /// Comment sink override (tests inject fakes; default: `jira_post_comment`).
   final TeammateCommentPoster? commentPoster;
+
+  /// Label sink override (tests inject fakes; default: tracker sync tool).
+  final TeammateLabelAdder? labelAdder;
 
   /// Property reader forwarded to each [CliAgent].
   final PropertyReader? propertyReader;
@@ -128,12 +136,10 @@ class TeammateJob {
       List<Map<String, dynamic>> tickets) async {
     final results = <Map<String, dynamic>>[];
     final unexpectedSetupFailures = <String>[];
+    final unhandledCliFailures = <String>[];
     for (final ticket in tickets) {
       final outcome = await _runTicket(ticket);
       if (outcome.postJsError != null) {
-        // #585 parity: Java's RuntimeException propagates out of
-        // runJobImpl — the job fails immediately and the remaining
-        // tickets are never attempted.
         results.add(outcome.result);
         return {
           'success': false,
@@ -144,14 +150,15 @@ class TeammateJob {
       if (outcome.key != null && outcome.setupThrew) {
         unexpectedSetupFailures.add(outcome.key!);
       }
+      if (outcome.key != null && outcome.cliFailedUnhandled) {
+        unhandledCliFailures.add(outcome.key!);
+      }
       results.add(outcome.result);
     }
-    if (unexpectedSetupFailures.isNotEmpty) {
-      return {
-        'success': false,
-        'error': _abortMessage(unexpectedSetupFailures),
-        'results': results,
-      };
+    final hardStop =
+        _buildEndOfRunError(unexpectedSetupFailures, unhandledCliFailures);
+    if (hardStop != null) {
+      return {'success': false, 'error': hardStop, 'results': results};
     }
     final ok = results.isNotEmpty && results.every((r) => r['success'] == true);
     return {'success': ok, 'results': results};
@@ -179,13 +186,17 @@ class TeammateJob {
       failOnJsActionErrors: true,
     );
     final result = await agent.run();
-    if (_shouldPostCompletionComment(result)) {
+    final cliFailedUnhandled = result['cliFailedUnhandled'] == true;
+    if (cliFailedUnhandled) {
+      await _reportUnhandledCliFailure(key, result);
+    } else if (_shouldPostCompletionComment(result)) {
       await _postCompletionComment(key);
     }
     return _TicketOutcome(
       key: key,
       result: {'ticket': key, 'success': result['success'] == true, ...result},
       setupThrew: result['unexpectedSetupFailure'] == true,
+      cliFailedUnhandled: cliFailedUnhandled,
       postJsError: result['postJsActionUncaught'] == true
           ? result['error'] as String?
           : null,
@@ -217,6 +228,15 @@ class TeammateJob {
         'results': [],
       };
     }
+    if (result['cliFailedUnhandled'] == true) {
+      return {
+        'success': false,
+        'error': _cliFailureMessage([key ?? 'unknown']),
+        'results': [
+          {'ticket': key, 'success': false, ...result}
+        ],
+      };
+    }
     return {
       'success': result['success'] == true,
       'results': [
@@ -231,6 +251,19 @@ class TeammateJob {
       'Teammate job aborted: preCliJSAction threw an unexpected error '
       '(e.g. a git command failure) for ticket(s) $tickets — see the '
       'warnings logged above for the underlying error(s).';
+
+  String _cliFailureMessage(List<String> tickets) =>
+      'Teammate job failed: CLI step failed with a non-zero exit '
+      'for ticket(s) $tickets.';
+
+  String? _buildEndOfRunError(
+    List<String> setupFailures,
+    List<String> cliFailures,
+  ) {
+    if (setupFailures.isNotEmpty) return _abortMessage(setupFailures);
+    if (cliFailures.isNotEmpty) return _cliFailureMessage(cliFailures);
+    return null;
+  }
 
   /// The caller-provided ticket at `<workDir>/input/ticket.md`, mapped to
   /// the raw-tracker shape [CliAgent] understands (first line → summary,
@@ -329,6 +362,50 @@ class TeammateJob {
     }
   }
 
+  Future<void> _reportUnhandledCliFailure(
+    String key,
+    Map<String, dynamic> result,
+  ) async {
+    if (_shouldPostComments) {
+      final initiator = (params['initiator'] as String?)?.trim() ?? '';
+      final comment = buildTeammateCliFailureComment(
+        taggedInitiator: initiator.isEmpty ? null : _tagInitiator(initiator),
+        cliCommands: CliAgentParams.fromJson(params).cliCommands,
+        exitCode: result['cliExitCode'] as int?,
+        errorMessage: result['cliErrorMessage'] as String?,
+        detail: result['response'] as String?,
+        ciRunUrl: params['ciRunUrl'] as String?,
+      );
+      final poster = _resolveCommentPoster();
+      try {
+        await poster(key, '${_agentNamePrefix()}$comment');
+      } catch (_) {}
+    }
+    final errorLabel = (params['errorLabel'] as String?)?.trim() ?? '';
+    if (errorLabel.isNotEmpty) {
+      try {
+        await (labelAdder ?? _defaultLabelAdder)(key, errorLabel);
+      } catch (_) {}
+    }
+  }
+
+  TeammateCommentPoster _resolveCommentPoster() =>
+      commentPoster ??
+      (_sourceIsGitlab
+          ? _gitlabCommentPoster
+          : (_sourceIsGithub ? _githubCommentPoster : _jiraCommentPoster));
+
+  Future<void> _defaultLabelAdder(String key, String label) async {
+    if (_sourceIsGitlab) {
+      GitlabTrackerClient().addLabel(key, label);
+    } else if (_sourceIsGithub) {
+      GithubTrackerClient().addLabel(key, label);
+    } else {
+      SyncToolDispatcher(PropertyReader())
+          .execute('jira_add_label', {'key': key, 'label': label});
+    }
+  }
+
   /// Whether [result] reached the end of `Teammate.runJobImpl` where Java
   /// calls `postCompletionComment` with a non-empty `initiator`: skipped
   /// tickets (`preJSAction` returned `false` or `preCliJSAction` failed/threw)
@@ -339,6 +416,7 @@ class TeammateJob {
     if (initiator.isEmpty) return false;
     if (result['success'] != true) return false;
     if (result['unexpectedSetupFailure'] == true) return false;
+    if (result['cliHasFatalError'] == true) return false;
     final response = result['response'];
     return response != 'Skipped by pre-action' &&
         response != 'Skipped: preCliJSAction reported failure';
@@ -524,24 +602,19 @@ class _TicketOutcome {
     required this.result,
     required String this.key,
     this.setupThrew = false,
+    this.cliFailedUnhandled = false,
     this.postJsError,
   });
 
   _TicketOutcome.resultOnly(this.result)
       : key = null,
         setupThrew = false,
+        cliFailedUnhandled = false,
         postJsError = null;
 
-  /// The per-ticket result item merged into the job's `results` list.
   final Map<String, dynamic> result;
-
-  /// The ticket key, or null for a keyless search result.
   final String? key;
-
-  /// The ticket's `preCliJSAction` crashed with an uncaught exception.
   final bool setupThrew;
-
-  /// The ticket's `postJSAction` crashed with an uncaught exception —
-  /// the job must fail immediately (Java's RuntimeException parity).
+  final bool cliFailedUnhandled;
   final String? postJsError;
 }

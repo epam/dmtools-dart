@@ -62,7 +62,6 @@ class TeammateJob {
     this.workingDirectory,
     this.ticketSource,
     this.commentPoster,
-    this.labelAdder,
     this.propertyReader,
     this.jsRunner,
   });
@@ -79,8 +78,8 @@ class TeammateJob {
   /// Comment sink override (tests inject fakes; default: `jira_post_comment`).
   final TeammateCommentPoster? commentPoster;
 
-  /// Label sink override (tests inject fakes; default: tracker sync tool).
-  final TeammateLabelAdder? labelAdder;
+  /// Optional label sink override (tests set it to capture `errorLabel` adds).
+  TeammateLabelAdder? labelAdder;
 
   /// Property reader forwarded to each [CliAgent].
   final PropertyReader? propertyReader;

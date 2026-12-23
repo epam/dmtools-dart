@@ -81,27 +81,25 @@ String buildTeammateCliFailureComment({
   String? detail,
   String? ciRunUrl,
 }) {
-  final sb = StringBuffer();
-  if (taggedInitiator != null && taggedInitiator.isNotEmpty) {
-    sb.write('$taggedInitiator, \n\n');
-  }
-  sb.write('❌ Teammate run failed: CLI step did not succeed.');
-  if (cliCommands.isNotEmpty) {
-    sb.write('\nCommand: ${_truncate(cliCommands.join(' && '), 300)}');
-  }
-  if (exitCode != null) {
-    sb.write('\nExit code: $exitCode');
-  }
-  final reason = (errorMessage != null && errorMessage.trim().isNotEmpty)
-      ? errorMessage
-      : detail;
-  if (reason != null && reason.trim().isNotEmpty) {
-    sb.write('\nReason: ${_truncate(reason.trim(), 1000)}');
-  }
-  if (ciRunUrl != null && ciRunUrl.trim().isNotEmpty) {
-    sb.write('\nCI Run: ${ciRunUrl.trim()}');
-  }
-  return sb.toString();
+  final header = _nonEmpty(taggedInitiator) != null
+      ? '$taggedInitiator, \n\n❌ Teammate run failed: CLI step did not succeed.'
+      : '❌ Teammate run failed: CLI step did not succeed.';
+  final reason = _nonEmpty(errorMessage) ?? _nonEmpty(detail);
+  final runUrl = _nonEmpty(ciRunUrl);
+  final lines = <String>[
+    header,
+    if (cliCommands.isNotEmpty)
+      'Command: ${_truncate(cliCommands.join(' && '), 300)}',
+    if (exitCode != null) 'Exit code: $exitCode',
+    if (reason != null) 'Reason: ${_truncate(reason, 1000)}',
+    if (runUrl != null) 'CI Run: $runUrl',
+  ];
+  return lines.join('\n');
+}
+
+String? _nonEmpty(String? value) {
+  final trimmed = value?.trim();
+  return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
 }
 
 String _truncate(String value, int max) =>

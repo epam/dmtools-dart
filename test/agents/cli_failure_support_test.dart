@@ -108,8 +108,7 @@ void _testUnhandledCliFailureInTeammate() {
         workingDirectory: _tmpDir.path,
         ticketSource: (_) async => [_sampleTicket],
         commentPoster: (_, body) async => comments.add(body),
-        labelAdder: (_, label) async => labels.add(label),
-      );
+      )..labelAdder = (_, label) async => labels.add(label);
       final result = await job.run();
       expect(result['success'], isFalse);
       expect(result['error'], contains('PROJ-9'));
@@ -137,8 +136,7 @@ void _testUnhandledCliFailureInTeammate() {
         },
         workingDirectory: _tmpDir.path,
         ticketSource: (_) async => [_sampleTicket],
-        labelAdder: (_, label) async => labels.add(label),
-      );
+      )..labelAdder = (_, label) async => labels.add(label);
       final result = await job.run();
       expect(result['success'], isFalse);
       expect(labels, isEmpty);
